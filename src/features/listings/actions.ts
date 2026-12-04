@@ -86,6 +86,7 @@ export async function createListingAction(_prev: FormState, formData: FormData):
         condition: data.condition,
         isNegotiable: Boolean(data.isNegotiable),
         contactPreference: data.contactPreference,
+        chowdeckDelivery: Boolean(data.chowdeckDelivery),
         status,
         publishedAt: goesLive ? new Date() : null,
       })
@@ -160,6 +161,7 @@ export async function updateListingAction(id: string, _prev: FormState, formData
         condition: data.condition,
         isNegotiable: Boolean(data.isNegotiable),
         contactPreference: data.contactPreference,
+        chowdeckDelivery: Boolean(data.chowdeckDelivery),
         status,
         publishedAt,
         rejectionReason: status === "pending" ? null : existing.rejectionReason,

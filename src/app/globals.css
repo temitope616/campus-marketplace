@@ -218,6 +218,55 @@
   }
 }
 
+/*
+ * Motion — small, purposeful, never looping.
+ * Everything is disabled for people who ask their device to reduce motion.
+ */
+@keyframes cc-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cc-pop {
+  0% { opacity: 0; transform: translateY(6px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cc-heart {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.3); }
+  65% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes cc-badge {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero content arrives in a short, staggered sequence on page load. */
+  .cc-hero-in > * {
+    animation: cc-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .cc-hero-in > *:nth-child(2) { animation-delay: 60ms; }
+  .cc-hero-in > *:nth-child(3) { animation-delay: 120ms; }
+  .cc-hero-in > *:nth-child(4) { animation-delay: 180ms; }
+  .cc-hero-in > *:nth-child(5) { animation-delay: 240ms; }
+  .cc-hero-in > *:nth-child(6) { animation-delay: 300ms; }
+
+  /* Sections ease in as they scroll into view (browsers without support just show them). */
+  @supports (animation-timeline: view()) {
+    .cc-reveal {
+      animation: cc-fade-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+
+  .cc-pop-in { animation: cc-pop 0.28s ease-out both; }
+  .cc-heart-pop { animation: cc-heart 0.45s ease-out; }
+  .cc-badge-pop { animation: cc-badge 0.35s ease-out; }
+}
+
 @layer utilities {
   /* Horizontal scrollers (category rail) without a visible scrollbar */
   .no-scrollbar {

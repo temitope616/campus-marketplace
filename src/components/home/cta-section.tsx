@@ -6,7 +6,7 @@ import { Container } from "@/components/shared/container";
 export function CtaSection() {
   return (
     <section className="py-14 sm:py-20">
-      <Container>
+      <Container className="cc-reveal">
         <div className="flex flex-col items-start gap-6 rounded-2xl border border-border bg-card p-8 shadow-card sm:p-10 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">
             <h2 className="text-2xl font-semibold sm:text-[1.75rem]">Got something you no longer use?</h2>

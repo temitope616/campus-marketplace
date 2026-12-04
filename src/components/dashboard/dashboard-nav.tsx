@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, LayoutDashboard, Plus, Settings, Store, UserRound } from "lucide-react";
+import { Bell, Heart, LayoutDashboard, MessageCircle, Package, Plus, Settings, Store, UserRound, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Messages and notifications are added in the next phase.
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/listings", label: "My listings", icon: Store },
   { href: "/sell", label: "Sell an item", icon: Plus },
+  { href: "/dashboard/orders", label: "Orders", icon: Package },
+  { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
+  { href: "/dashboard/messages", label: "Messages", icon: MessageCircle },
   { href: "/dashboard/favourites", label: "Favourites", icon: Heart },
+  { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
   { href: "/dashboard/profile", label: "Profile", icon: UserRound },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];

@@ -269,6 +269,7 @@ export type ListingDetail = ListingCard & {
   categoryId: string;
   categorySlug: string;
   contactPreference: "in_app" | "in_app_and_whatsapp";
+  chowdeckDelivery: boolean;
   images: { publicId: string; width: number | null; height: number | null }[];
   seller: ListingCard["seller"] & { image: string | null; memberSince: Date; activeListings: number; whatsapp: boolean };
 };
@@ -287,6 +288,7 @@ export async function getPublicListing(id: string): Promise<ListingDetail | null
       categoryId: products.categoryId,
       categorySlug: categories.slug,
       contactPreference: products.contactPreference,
+      chowdeckDelivery: products.chowdeckDelivery,
       sellerImage: user.image,
       sellerSince: user.createdAt,
       sellerWhatsapp: profiles.whatsappEnabled,
@@ -319,6 +321,7 @@ export async function getPublicListing(id: string): Promise<ListingDetail | null
     categoryId: row.categoryId,
     categorySlug: row.categorySlug,
     contactPreference: row.contactPreference,
+    chowdeckDelivery: row.chowdeckDelivery,
     images,
     seller: {
       ...card.seller,
@@ -418,6 +421,7 @@ export type EditableListing = {
   locationId: string | null;
   isNegotiable: boolean;
   contactPreference: "in_app" | "in_app_and_whatsapp";
+  chowdeckDelivery: boolean;
   status: MyListing["status"];
   images: string[];
 };
@@ -444,6 +448,7 @@ export async function getEditableListing(userId: string, id: string): Promise<Ed
     locationId: row.locationId,
     isNegotiable: row.isNegotiable,
     contactPreference: row.contactPreference,
+    chowdeckDelivery: row.chowdeckDelivery,
     status: row.status,
     images: images.map((i) => i.publicId),
   };

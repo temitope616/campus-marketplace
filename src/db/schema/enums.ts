@@ -76,16 +76,35 @@ export const reportReason = pgEnum("report_reason", [
 
 export const reportStatus = pgEnum("report_status", ["open", "reviewing", "resolved", "dismissed"]);
 
-export const paymentPurpose = pgEnum("payment_purpose", ["featured_listing", "marketplace_order"]);
+export const paymentPurpose = pgEnum("payment_purpose", ["featured_listing", "marketplace_order", "wallet_deposit"]);
+
+/** How a platform fee is calculated: a percentage, or a fixed naira amount. */
+export const feeType = pgEnum("fee_type", ["percent", "fixed"]);
+
+export const deliveryMethod = pgEnum("delivery_method", ["meetup", "chowdeck"]);
+
+export const walletEntryType = pgEnum("wallet_entry_type", [
+  "deposit",
+  "purchase", // buyer's money moved into escrow
+  "refund", // escrow returned to buyer
+  "sale", // escrow released to seller (after fees)
+  "withdrawal",
+  "withdrawal_reversal",
+  "adjustment",
+]);
+
+export const withdrawalStatus = pgEnum("withdrawal_status", ["pending", "processing", "success", "failed", "rejected"]);
 
 export const paymentStatus = pgEnum("payment_status", ["pending", "success", "failed", "abandoned"]);
 
 export const featuredStatus = pgEnum("featured_status", ["active", "cancelled"]);
 
+/** Escrow order lifecycle: paid (money held) → completed (released) | refunded; disputed in between. */
 export const transactionStatus = pgEnum("transaction_status", [
   "initiated",
   "paid",
   "completed",
   "cancelled",
   "refunded",
+  "disputed",
 ]);

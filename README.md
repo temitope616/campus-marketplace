@@ -4,7 +4,7 @@
 
 CampusCycle is a marketplace for Lagos State University (LASU) students to buy and sell new and fairly used items — laptops, phones, textbooks, hostel appliances and more — safely within the campus community.
 
-**Status:** Phases 1–4 complete (planning, design system, database, authentication & student verification). See [docs/03-development-roadmap.md](docs/03-development-roadmap.md).
+**Status:** Core marketplace complete: accounts & student verification, listings, search, chat & offers, notifications, escrow wallet payments, admin dashboard. Next: deployment and testing. See [docs/03-development-roadmap.md](docs/03-development-roadmap.md).
 
 ## Documentation
 - [Product requirements](docs/01-product-requirements.md)
@@ -37,6 +37,17 @@ npm run dev                  # http://localhost:3000
 | `npm run db:seed` | Insert reference data (safe to re-run; creates no users or listings) |
 | `npm run db:studio` | Browse the database in a local web UI |
 | `npm run admin:promote -- you@example.com` | Make an existing, email-confirmed account the super admin |
+
+## Deploying (Vercel, free)
+
+1. Push the code to GitHub.
+2. Vercel → **Add New → Project** → import the repository (framework: Next.js, defaults are fine).
+3. Vercel → **Storage** → open the `campuscycle` Neon database → **Connect Project** → choose this project. This adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED` automatically.
+4. Project → **Settings → Environment Variables**: add every other variable from `.env.local` (`BETTER_AUTH_SECRET`, SMTP, Cloudinary, Paystack). Set `NEXT_PUBLIC_SITE_URL` and `BETTER_AUTH_URL` to your live URL, e.g. `https://campuscycle.vercel.app`.
+5. **Deploy.** After changing environment variables, redeploy (Deployments → ⋯ → Redeploy).
+6. Paystack → Settings → API Keys & Webhooks → Webhook URL: `https://<your-domain>/api/paystack/webhook`.
+
+Database migrations are applied from your computer (`npm run db:migrate`), not during the Vercel build. Run them **before** deploying code that needs new tables.
 
 ## Email in development
 If `SMTP_USER`/`SMTP_PASSWORD` are empty, confirmation and password-reset emails are **printed in the terminal** running `npm run dev` instead of being sent — copy the link from there. Add a Gmail app password to send real emails (required in production).

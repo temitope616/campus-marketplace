@@ -68,6 +68,7 @@ export default async function SellPage() {
           locationId: "",
           isNegotiable: true,
           contactPreference: "in_app",
+          chowdeckDelivery: false,
           images: [],
         }}
       />

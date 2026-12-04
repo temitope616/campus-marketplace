@@ -36,7 +36,7 @@ export function FavouriteButton({
       )}
     >
       <Heart
-        className={cn("size-[1.05rem] transition-colors", saved ? "fill-destructive text-destructive" : "text-foreground")}
+        className={cn("size-[1.05rem] transition-colors", saved ? "cc-heart-pop fill-destructive text-destructive" : "text-foreground")}
         aria-hidden="true"
       />
       {variant === "outline" && (saved ? "Saved" : "Save")}

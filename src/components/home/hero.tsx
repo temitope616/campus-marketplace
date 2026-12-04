@@ -17,7 +17,7 @@ export function Hero() {
   return (
     <section className="border-b border-border">
       <Container className="grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-20">
-        <div>
+        <div className="cc-hero-in">
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             The student marketplace for {siteConfig.university.shortName}
@@ -30,7 +30,7 @@ export function Hero() {
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             Find affordable laptops, phones, textbooks and hostel essentials from fellow{" "}
-            {siteConfig.university.shortName} students â€” or turn the things you no longer need into
+            {siteConfig.university.shortName} students — or turn the things you no longer need into
             cash.
           </p>
 
@@ -59,12 +59,12 @@ export function Hero() {
         </div>
 
         {/* Visual: what students trade here. Category tiles, not fake listings. */}
-        <div className="relative">
+        <div className="relative cc-reveal">
           <div className="rounded-2xl bg-panel p-5 text-white shadow-raised sm:p-7">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-white/70">What students trade here</p>
               <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/80">
-                â‚¦ Naira
+                ₦ Naira
               </span>
             </div>
             <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">

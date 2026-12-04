@@ -5,13 +5,26 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { FormAlert } from "@/components/forms/form-controls";
 import { requireUser } from "@/lib/session";
+import { getUnreadCounts } from "@/features/messaging/queries";
+import { db } from "@/db";
+import { sql } from "drizzle-orm";
+
+async function getDashboardStats(userId: string) {
+  const [row] = await db.execute<{ active: number; sold: number; favourites: number }>(sql`
+    SELECT
+      (SELECT count(*)::int FROM products WHERE seller_id = ${userId} AND status = 'active' AND deleted_at IS NULL) AS active,
+      (SELECT count(*)::int FROM products WHERE seller_id = ${userId} AND status = 'sold' AND deleted_at IS NULL) AS sold,
+      (SELECT count(*)::int FROM favourites WHERE user_id = ${userId}) AS favourites
+  `);
+  return row ?? { active: 0, sold: 0, favourites: 0 };
+}
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser("/dashboard");
-  const params = await searchParams;
+  const [params, stats, unread] = await Promise.all([searchParams, getDashboardStats(user.id), getUnreadCounts(user.id)]);
   const firstName = user.name.split(" ")[0];
   const status = user.profile.verificationStatus;
 
@@ -58,6 +71,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <FormAlert className="mb-6" state={{ status: "success", message: "Email confirmed. Welcome to CampusCycle!" }} />
       )}
 
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Live listings", value: stats.active, href: "/dashboard/listings?tab=active" },
+          { label: "Sold", value: stats.sold, href: "/dashboard/listings?tab=sold" },
+          { label: "Saved items", value: stats.favourites, href: "/dashboard/favourites" },
+          { label: "Unread chats", value: unread.messages, href: "/dashboard/messages" },
+        ].map((s) => (
+          <Link key={s.label} href={s.href} className="rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:border-primary/40">
+            <p className="text-xs text-muted-foreground">{s.label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular">{s.value}</p>
+          </Link>
+        ))}
+      </div>
+
       <section className="rounded-xl border border-border bg-card shadow-card">
         <div className="border-b border-border px-5 py-4 sm:px-6">
           <h2 className="font-sans text-base font-semibold tracking-normal">Get ready to sell</h2>
@@ -97,9 +124,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </ul>
       </section>
 
-      <p className="mt-6 text-sm text-muted-foreground">
-        Your listings, favourites and messages will appear here as those features go live.
-      </p>
     </>
   );
 }

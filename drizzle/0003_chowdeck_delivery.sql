@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "chowdeck_delivery" boolean DEFAULT false NOT NULL;

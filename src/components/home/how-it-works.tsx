@@ -43,7 +43,7 @@ function Steps({ heading, steps }: { heading: string; steps: typeof selling }) {
 export function HowItWorks() {
   return (
     <section className="py-14 sm:py-20" id="how-it-works">
-      <Container>
+      <Container className="cc-reveal">
         <SectionHeading
           eyebrow="How CampusCycle works"
           title="Simple for sellers. Safe for buyers."

@@ -70,6 +70,12 @@ export const profiles = pgTable(
     verificationStatus: verificationStatus().notNull().default("unverified"),
     verifiedAt: timestamp({ withTimezone: true }),
     emailNotifications: boolean().notNull().default(true),
+    /** Bank account for withdrawals (verified with Paystack). */
+    payoutBankCode: text(),
+    payoutBankName: text(),
+    payoutAccountNumber: text(),
+    payoutAccountName: text(),
+    payoutRecipientCode: text(),
     deletionRequestedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })

@@ -1,0 +1,93 @@
+import "server-only";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { payments, withdrawals } from "@/db/schema";
+import { notify } from "@/lib/audit";
+import { formatKobo } from "@/lib/money";
+import { initiateTransfer, verifyTransaction, PaystackError } from "@/lib/paystack";
+import { moveMoney } from "./ledger";
+
+/**
+ * Credit a wallet deposit exactly once. Called by the webhook AND the callback
+ * page (whichever arrives first); the row lock + fulfilledAt make it idempotent.
+ * The amount is always re-checked against Paystack's own verification.
+ */
+export async function fulfilDeposit(reference: string): Promise<"credited" | "already" | "failed" | "pending" | "unknown"> {
+  const [payment] = await db.select().from(payments).where(eq(payments.reference, reference));
+  if (!payment || payment.purpose !== "wallet_deposit") return "unknown";
+  if (payment.fulfilledAt) return "already";
+
+  const verified = await verifyTransaction(reference);
+  if (verified.status !== "success") {
+    if (["failed", "abandoned", "reversed"].includes(verified.status)) {
+      await db
+        .update(payments)
+        .set({ status: verified.status === "abandoned" ? "abandoned" : "failed", failureReason: verified.gateway_response, providerResponse: verified })
+        .where(and(eq(payments.id, payment.id), sql`${payments.fulfilledAt} IS NULL`));
+      return "failed";
+    }
+    return "pending";
+  }
+  if (verified.amount !== payment.amountKobo || verified.currency !== "NGN") {
+    console.error("Deposit amount mismatch", { reference, expected: payment.amountKobo, got: verified.amount });
+    await db.update(payments).set({ status: "failed", failureReason: "Amount mismatch", providerResponse: verified }).where(eq(payments.id, payment.id));
+    return "failed";
+  }
+
+  return db.transaction(async (tx) => {
+    // Lock the payment row so two simultaneous confirmations can't both credit.
+    const [locked] = await tx.execute<{ fulfilled_at: Date | null }>(sql`SELECT fulfilled_at FROM payments WHERE id = ${payment.id} FOR UPDATE`);
+    if (locked?.fulfilled_at) return "already" as const;
+
+    await tx
+      .update(payments)
+      .set({ status: "success", paidAt: verified.paid_at ? new Date(verified.paid_at) : new Date(), fulfilledAt: new Date(), channel: verified.channel, paystackTransactionId: String(verified.id), providerResponse: verified })
+      .where(eq(payments.id, payment.id));
+    const credit = payment.walletCreditKobo ?? payment.amountKobo;
+    await moveMoney(tx, { userId: payment.userId, amountKobo: credit, type: "deposit", description: "Wallet top-up", paymentId: payment.id });
+    await notify(tx, payment.userId, { type: "payment_success", title: `${formatKobo(credit)} added to your wallet`, link: "/dashboard/wallet" });
+    return "credited" as const;
+  });
+}
+
+/** Send an approved withdrawal to the user's bank via a Paystack transfer. */
+export async function sendWithdrawal(withdrawalId: string): Promise<{ ok: boolean; error?: string }> {
+  const [w] = await db.select().from(withdrawals).where(eq(withdrawals.id, withdrawalId));
+  if (!w || w.status !== "pending") return { ok: false, error: "Withdrawal is not pending." };
+
+  const claimed = await db
+    .update(withdrawals)
+    .set({ status: "processing" })
+    .where(and(eq(withdrawals.id, w.id), eq(withdrawals.status, "pending")))
+    .returning({ id: withdrawals.id });
+  if (claimed.length === 0) return { ok: false, error: "Already being processed." };
+
+  try {
+    const transfer = await initiateTransfer({ amountKobo: w.amountKobo, recipient: w.recipientCode, reference: w.reference, reason: "CampusCycle wallet withdrawal" });
+    await db.update(withdrawals).set({ transferCode: transfer.transfer_code }).where(eq(withdrawals.id, w.id));
+    if (transfer.status === "success") await settleWithdrawal(w.reference, "success");
+    return { ok: true };
+  } catch (error) {
+    const reason = error instanceof PaystackError ? error.message : "Transfer could not be started";
+    await settleWithdrawal(w.reference, "failed", reason);
+    return { ok: false, error: reason };
+  }
+}
+
+/** Final state of a withdrawal (from the transfer webhook or an immediate failure). Refunds on failure — once. */
+export async function settleWithdrawal(reference: string, outcome: "success" | "failed", reason?: string) {
+  await db.transaction(async (tx) => {
+    const [w] = await tx.execute<{ id: string; user_id: string; amount_kobo: number; status: string }>(
+      sql`SELECT id, user_id, amount_kobo, status FROM withdrawals WHERE reference = ${reference} FOR UPDATE`
+    );
+    if (!w || w.status === "success" || w.status === "failed" || w.status === "rejected") return;
+
+    await tx.update(withdrawals).set({ status: outcome, failureReason: reason ?? null }).where(eq(withdrawals.id, w.id));
+    if (outcome === "failed") {
+      await moveMoney(tx, { userId: w.user_id, amountKobo: w.amount_kobo, type: "withdrawal_reversal", description: "Withdrawal failed — money returned", withdrawalId: w.id });
+      await notify(tx, w.user_id, { type: "payment_failed", title: "Withdrawal failed", body: `${formatKobo(w.amount_kobo)} is back in your wallet. ${reason ?? ""}`.trim(), link: "/dashboard/wallet" });
+    } else {
+      await notify(tx, w.user_id, { type: "payment_success", title: `${formatKobo(w.amount_kobo)} sent to your bank`, link: "/dashboard/wallet" });
+    }
+  });
+}

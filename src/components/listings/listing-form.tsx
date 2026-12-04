@@ -25,6 +25,7 @@ export type ListingFormDefaults = {
   locationId: string;
   isNegotiable: boolean;
   contactPreference: "in_app" | "in_app_and_whatsapp";
+  chowdeckDelivery: boolean;
   images: string[];
 };
 
@@ -59,6 +60,7 @@ export function ListingForm({
   const [locationId, setLocationId] = useState(defaults.locationId);
   const [negotiable, setNegotiable] = useState(defaults.isNegotiable);
   const [contact, setContact] = useState(defaults.contactPreference);
+  const [chowdeck, setChowdeck] = useState(defaults.chowdeckDelivery);
   const [photos, setPhotos] = useState<Photo[]>(defaults.images.map((publicId) => ({ key: publicId, publicId })));
 
   const e = state.fieldErrors ?? {};
@@ -234,6 +236,24 @@ export function ListingForm({
               </span>
             </label>
           </div>
+        </Section>
+
+        <Section title="Delivery" description="Buyers can always meet you on campus.">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+            <input
+              type="checkbox"
+              name="chowdeckDelivery"
+              checked={chowdeck}
+              onChange={(ev) => setChowdeck(ev.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--primary)]"
+            />
+            <span>
+              <span className="block text-sm font-medium">I can send it with a Chowdeck rider</span>
+              <span className="block text-xs text-muted-foreground">
+                For buyers who can&apos;t meet in person. The buyer pays the delivery fee; you agree the details in chat.
+              </span>
+            </span>
+          </label>
         </Section>
 
         {approvalRequired && mode !== "edit-live" && (

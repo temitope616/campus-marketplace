@@ -10,7 +10,7 @@ import { ListingImage } from "./listing-image";
 
 export function ProductCard({ listing, priority, priceDrop }: { listing: ListingCard; priority?: boolean; priceDrop?: number }) {
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-[box-shadow,border-color] hover:border-primary/30 hover:shadow-raised">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-raised motion-reduce:hover:translate-y-0">
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
         <ListingImage
           publicId={listing.image}

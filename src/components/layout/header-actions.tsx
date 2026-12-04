@@ -3,6 +3,8 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getCurrentUser } from "@/lib/session";
+import { getUnreadCounts } from "@/features/messaging/queries";
+import { HeaderBadges } from "./header-badges";
 import { MobileMenu } from "./mobile-menu";
 import { UserMenu } from "./user-menu";
 
@@ -12,6 +14,7 @@ export async function HeaderActions() {
   const headerUser = user
     ? { name: user.name, email: user.email, image: user.image, isAdmin: user.isAdmin }
     : null;
+  const counts = user ? await getUnreadCounts(user.id) : null;
 
   return (
     <div className="ml-auto flex items-center gap-2">
@@ -32,6 +35,7 @@ export async function HeaderActions() {
           Start selling
         </Link>
       </Button>
+      {headerUser && counts && <HeaderBadges initial={counts} />}
       {headerUser && (
         <div className="hidden sm:block">
           <UserMenu user={headerUser} />

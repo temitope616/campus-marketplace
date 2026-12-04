@@ -1,0 +1,133 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { platformSettings, products, reports, session, user } from "@/db/schema";
+import { notify, writeAudit } from "@/lib/audit";
+import { guardAction } from "@/lib/session";
+
+type Result = { ok: true; message: string } | { ok: false; error: string };
+
+const naira = z.coerce.number().min(0).max(10_000_000).transform((n) => Math.round(n * 100));
+const percent = z.coerce.number().min(0).max(100);
+
+const settingsSchema = z.object({
+  commissionType: z.enum(["percent", "fixed"]),
+  commissionRate: percent,
+  commissionFixed: naira,
+  deliveryBaseFee: naira,
+  deliveryEarningType: z.enum(["percent", "fixed"]),
+  deliveryEarningRate: percent,
+  deliveryEarningFixed: naira,
+  marketplacePaymentsEnabled: z.boolean(),
+  listingApprovalRequired: z.boolean(),
+  withdrawalsRequireApproval: z.boolean(),
+  autoReleaseDays: z.coerce.number().int().min(1).max(30),
+  minWithdrawal: naira,
+  maxImagesPerListing: z.coerce.number().int().min(1).max(10),
+  contactEmail: z.union([z.literal(""), z.email()]),
+  contactPhone: z.string().trim().max(30),
+});
+
+/** Fees and platform switches. Super admin only; every change is audited with before/after values. */
+export async function updateSettingsAction(input: z.input<typeof settingsSchema>): Promise<Result> {
+  const guard = await guardAction("super-admin");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = settingsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the values." };
+  const d = parsed.data;
+
+  const [before] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1));
+  const values = {
+    commissionType: d.commissionType,
+    commissionRate: d.commissionRate.toFixed(2),
+    commissionFixedKobo: d.commissionFixed,
+    deliveryBaseFeeKobo: d.deliveryBaseFee,
+    deliveryEarningType: d.deliveryEarningType,
+    deliveryEarningRate: d.deliveryEarningRate.toFixed(2),
+    deliveryEarningFixedKobo: d.deliveryEarningFixed,
+    marketplacePaymentsEnabled: d.marketplacePaymentsEnabled,
+    listingApprovalRequired: d.listingApprovalRequired,
+    withdrawalsRequireApproval: d.withdrawalsRequireApproval,
+    autoReleaseDays: d.autoReleaseDays,
+    minWithdrawalKobo: Math.max(d.minWithdrawal, 10_000),
+    maxImagesPerListing: d.maxImagesPerListing,
+    contactEmail: d.contactEmail || null,
+    contactPhone: d.contactPhone || null,
+    updatedBy: guard.user.id,
+  };
+
+  await db.transaction(async (tx) => {
+    await tx.insert(platformSettings).values({ id: 1, ...values }).onConflictDoUpdate({ target: platformSettings.id, set: values });
+    await writeAudit(tx, guard.user, { action: "settings.update", targetTable: "platform_settings", targetId: "1", before, after: values });
+  });
+  updateTag("settings");
+  updateTag("listings");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Settings saved. New fees apply to new orders immediately." };
+}
+
+const suspendSchema = z.object({
+  userId: z.string().min(1),
+  action: z.enum(["suspend", "ban", "reactivate"]),
+  days: z.coerce.number().int().min(1).max(365).optional(),
+  reason: z.string().trim().max(300).optional().default(""),
+});
+
+export async function moderateUserAction(input: z.input<typeof suspendSchema>): Promise<Result> {
+  const guard = await guardAction("admin");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = suspendSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
+  const d = parsed.data;
+  if (d.userId === guard.user.id) return { ok: false, error: "You can't do this to your own account." };
+  if (d.action !== "reactivate" && d.reason.length < 5) return { ok: false, error: "Give a reason (at least 5 characters)." };
+
+  const [target] = await db.select().from(user).where(eq(user.id, d.userId));
+  if (!target) return { ok: false, error: "User not found." };
+  if (target.role !== "user" && !guard.user.isSuperAdmin) return { ok: false, error: "Only the super admin can moderate admins." };
+
+  const banExpires = d.action === "suspend" ? new Date(Date.now() + (d.days ?? 7) * 86_400_000) : null;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(user)
+      .set(d.action === "reactivate" ? { banned: false, banReason: null, banExpires: null } : { banned: true, banReason: d.reason, banExpires })
+      .where(eq(user.id, target.id));
+    if (d.action !== "reactivate") await tx.delete(session).where(eq(session.userId, target.id)); // sign them out everywhere
+    await writeAudit(tx, guard.user, {
+      action: `user.${d.action}`,
+      targetTable: "user",
+      targetId: target.id,
+      before: { banned: target.banned, banExpires: target.banExpires },
+      after: { banned: d.action !== "reactivate", banExpires },
+      reason: d.reason || null,
+    });
+  });
+  updateTag("listings"); // their listings hide/show
+  revalidatePath("/admin/users");
+  return { ok: true, message: d.action === "reactivate" ? "Account reactivated." : d.action === "ban" ? "User banned." : `User suspended for ${d.days ?? 7} days.` };
+}
+
+export async function resolveReportAction(input: { id: string; outcome: "resolved" | "dismissed"; note: string; removeListing?: boolean }): Promise<Result> {
+  const guard = await guardAction("admin");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  if (!/^[0-9a-f-]{36}$/i.test(input.id)) return { ok: false, error: "Invalid report." };
+  if (input.note.trim().length < 3) return { ok: false, error: "Add a short note." };
+
+  const [report] = await db.select().from(reports).where(eq(reports.id, input.id));
+  if (!report || !["open", "reviewing"].includes(report.status)) return { ok: false, error: "This report is already closed." };
+
+  await db.transaction(async (tx) => {
+    await tx.update(reports).set({ status: input.outcome, resolutionNote: input.note.trim(), resolvedBy: guard.user.id, resolvedAt: new Date() }).where(eq(reports.id, report.id));
+    if (input.removeListing && report.productId) {
+      const [p] = await tx.update(products).set({ status: "removed", rejectionReason: input.note.trim() }).where(eq(products.id, report.productId)).returning({ sellerId: products.sellerId, title: products.title });
+      if (p) await notify(tx, p.sellerId, { type: "listing_removed", title: `"${p.title}" was removed`, body: input.note.trim(), link: "/dashboard/listings" });
+    }
+    await writeAudit(tx, guard.user, { action: `report.${input.outcome}`, targetTable: "reports", targetId: report.id, after: { removeListing: Boolean(input.removeListing) }, reason: input.note });
+  });
+  if (input.removeListing) updateTag("listings");
+  revalidatePath("/admin/reports");
+  return { ok: true, message: input.removeListing ? "Report resolved and listing removed." : "Report closed." };
+}

@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { products } from "./listings";
-import { featuredStatus, paymentPurpose, paymentStatus, transactionStatus } from "./enums";
+import { deliveryMethod, featuredStatus, paymentPurpose, paymentStatus, transactionStatus } from "./enums";
 
 export const featuredPackages = pgTable(
   "featured_packages",
@@ -36,7 +36,11 @@ export const featuredPackages = pgTable(
   ]
 );
 
-/** Marketplace sale between two students. Inactive until marketplace payments are enabled. */
+/**
+ * Escrow order: the buyer's wallet money is held here until they confirm they
+ * received the item, then released to the seller minus platform fees.
+ * All fee amounts are snapshotted at purchase time.
+ */
 export const transactions = pgTable(
   "transactions",
   {
@@ -44,26 +48,57 @@ export const transactions = pgTable(
     productId: uuid().references(() => products.id, { onDelete: "set null" }),
     buyerId: text().references(() => user.id, { onDelete: "set null" }),
     sellerId: text().references(() => user.id, { onDelete: "set null" }),
+    /** Total the buyer paid (item + delivery). */
     amountKobo: integer().notNull(),
+    itemAmountKobo: integer().notNull().default(0),
+    deliveryMethod: deliveryMethod().notNull().default("meetup"),
+    /** Delivery cost passed to the seller, who books the rider. */
+    deliveryBaseKobo: integer().notNull().default(0),
+    /** Platform's earning on delivery. */
+    deliveryEarningKobo: integer().notNull().default(0),
+    /** Platform's commission on the item. */
+    commissionKobo: integer().notNull().default(0),
+    /** What the seller receives on release: item − commission + delivery base. */
+    sellerPayoutKobo: integer().notNull().default(0),
+    deliveryAddress: text(),
+    deliveryPhone: text(),
     status: transactionStatus().notNull().default("initiated"),
+    sellerMarkedDeliveredAt: timestamp({ withTimezone: true }),
+    autoReleaseAt: timestamp({ withTimezone: true }),
+    completedAt: timestamp({ withTimezone: true }),
+    cancelledAt: timestamp({ withTimezone: true }),
+    disputeReason: text(),
+    disputeOpenedAt: timestamp({ withTimezone: true }),
+    resolutionNote: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [check("transactions_amount_positive", sql`${t.amountKobo} > 0`), index().on(t.status)]
+  (t) => [
+    check("transactions_amount_positive", sql`${t.amountKobo} > 0`),
+    check("transactions_amounts_balance", sql`${t.amountKobo} = ${t.itemAmountKobo} + ${t.deliveryBaseKobo} + ${t.deliveryEarningKobo}`),
+    check("transactions_payout_balance", sql`${t.sellerPayoutKobo} = ${t.itemAmountKobo} - ${t.commissionKobo} + ${t.deliveryBaseKobo}`),
+    index().on(t.status),
+    index().on(t.buyerId, t.createdAt.desc()),
+    index().on(t.sellerId, t.createdAt.desc()),
+  ]
 );
 
+/** Platform earnings, recorded when an escrow order is released to the seller. */
 export const commissions = pgTable("commissions", {
   id: uuid().primaryKey().defaultRandom(),
   transactionId: uuid()
     .notNull()
     .unique()
     .references(() => transactions.id, { onDelete: "cascade" }),
-  /** Snapshot of the rate at the time of sale. */
+  /** Snapshot of the rate at the time of sale (percent, or 0 when a fixed fee was used). */
   ratePercent: numeric({ precision: 5, scale: 2 }).notNull(),
+  /** Commission on the item. */
   amountKobo: integer().notNull(),
+  /** Earning on delivery. */
+  deliveryEarningKobo: integer().notNull().default(0),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -80,7 +115,10 @@ export const payments = pgTable(
       .references(() => user.id, { onDelete: "restrict" }),
     purpose: paymentPurpose().notNull(),
     reference: text().notNull().unique(),
+    /** Amount charged by Paystack (includes the card processing fee for deposits). */
     amountKobo: integer().notNull(),
+    /** For wallet deposits: how much is credited to the wallet once verified. */
+    walletCreditKobo: integer(),
     currency: text().notNull().default("NGN"),
     status: paymentStatus().notNull().default("pending"),
     productId: uuid().references(() => products.id, { onDelete: "set null" }),

@@ -8,6 +8,13 @@ const items = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/verifications", label: "Verifications" },
   { href: "/admin/listings", label: "Listing reviews" },
+  { href: "/admin/orders", label: "Orders & disputes" },
+  { href: "/admin/withdrawals", label: "Withdrawals" },
+  { href: "/admin/revenue", label: "Revenue" },
+  { href: "/admin/users", label: "Users" },
+  { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/settings", label: "Settings & fees" },
+  { href: "/admin/audit-log", label: "Audit log" },
 ];
 
 export function AdminNav() {

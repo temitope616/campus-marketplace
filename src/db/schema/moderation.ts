@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { products } from "./listings";
-import { reportReason, reportStatus } from "./enums";
+import { feeType, reportReason, reportStatus } from "./enums";
 
 export const reports = pgTable(
   "reports",
@@ -82,9 +82,23 @@ export const platformSettings = pgTable(
     contactEmail: text(),
     contactPhone: text(),
     listingApprovalRequired: boolean().notNull().default(true),
-    /** Percent, e.g. 5.00 = 5%. Used only when marketplace payments are enabled. */
+    /** Commission on each item sold through escrow: a percentage OR a fixed amount. */
+    commissionType: feeType().notNull().default("percent"),
+    /** Percent, e.g. 5.00 = 5%. */
     commissionRate: numeric({ precision: 5, scale: 2 }).notNull().default("5.00"),
-    marketplacePaymentsEnabled: boolean().notNull().default(false),
+    commissionFixedKobo: integer().notNull().default(0),
+    /** Delivery: base cost paid to the seller who books the rider... */
+    deliveryBaseFeeKobo: integer().notNull().default(150000),
+    /** ...plus the platform's earning on each delivery (percentage of base OR fixed). */
+    deliveryEarningType: feeType().notNull().default("fixed"),
+    deliveryEarningRate: numeric({ precision: 5, scale: 2 }).notNull().default("0.00"),
+    deliveryEarningFixedKobo: integer().notNull().default(20000),
+    /** Escrow wallet payments on/off. */
+    marketplacePaymentsEnabled: boolean().notNull().default(true),
+    /** Days after purchase before held money is released automatically if the buyer neither confirms nor disputes. */
+    autoReleaseDays: integer().notNull().default(7),
+    withdrawalsRequireApproval: boolean().notNull().default(true),
+    minWithdrawalKobo: integer().notNull().default(100000),
     maintenanceMode: boolean().notNull().default(false),
     maxImagesPerListing: integer().notNull().default(6),
     updatedBy: text().references(() => user.id, { onDelete: "set null" }),
@@ -97,6 +111,9 @@ export const platformSettings = pgTable(
     check("platform_settings_singleton", sql`${t.id} = 1`),
     check("platform_settings_commission_range", sql`${t.commissionRate} >= 0 AND ${t.commissionRate} <= 100`),
     check("platform_settings_max_images", sql`${t.maxImagesPerListing} BETWEEN 1 AND 10`),
+    check("platform_settings_delivery_rate", sql`${t.deliveryEarningRate} >= 0 AND ${t.deliveryEarningRate} <= 100`),
+    check("platform_settings_fees_non_negative", sql`${t.commissionFixedKobo} >= 0 AND ${t.deliveryBaseFeeKobo} >= 0 AND ${t.deliveryEarningFixedKobo} >= 0`),
+    check("platform_settings_auto_release", sql`${t.autoReleaseDays} BETWEEN 1 AND 30`),
   ]
 );
 

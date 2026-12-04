@@ -5,4 +5,5 @@ export * from "./listings";
 export * from "./messaging";
 export * from "./moderation";
 export * from "./payments";
+export * from "./wallet";
 export * from "./relations";

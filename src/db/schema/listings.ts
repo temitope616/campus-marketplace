@@ -63,6 +63,8 @@ export const products = pgTable(
     condition: productCondition().notNull(),
     isNegotiable: boolean().notNull().default(false),
     contactPreference: contactPreference().notNull().default("in_app"),
+    /** Seller is happy to send the item with a Chowdeck rider (buyer pays delivery). */
+    chowdeckDelivery: boolean().notNull().default(false),
     status: productStatus().notNull().default("draft"),
     rejectionReason: text(),
     /** How many times the listing page was opened (excluding the seller). */

@@ -50,6 +50,7 @@ export default async function EditListingPage({ params }: PageProps<"/dashboard/
           locationId: listing.locationId ?? "",
           isNegotiable: listing.isNegotiable,
           contactPreference: listing.contactPreference,
+          chowdeckDelivery: listing.chowdeckDelivery,
           images: listing.images,
         }}
       />

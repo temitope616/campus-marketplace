@@ -40,6 +40,7 @@ export const listingSchema = z.object({
   locationId: z.union([z.literal("").transform(() => null), z.uuid()]),
   isNegotiable: z.literal("on").optional(),
   contactPreference: z.enum(["in_app", "in_app_and_whatsapp"]).default("in_app"),
+  chowdeckDelivery: z.literal("on").optional(),
   images: z
     .string()
     .transform((v, ctx) => {

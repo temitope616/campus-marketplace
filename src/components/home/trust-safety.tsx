@@ -13,7 +13,7 @@ const points = [
 export function TrustSafety() {
   return (
     <section className="bg-panel py-14 text-white sm:py-20">
-      <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+      <Container className="cc-reveal grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-panel-accent">Trust &amp; safety</p>
           <h2 className="text-2xl font-semibold sm:text-[1.75rem]">Built so students can trade with confidence</h2>

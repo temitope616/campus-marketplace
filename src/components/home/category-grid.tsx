@@ -9,7 +9,7 @@ export async function CategoryGrid() {
 
   return (
     <section className="py-14 sm:py-16">
-      <Container>
+      <Container className="cc-reveal">
         <SectionHeading
           eyebrow="Browse"
           title="Shop by category"

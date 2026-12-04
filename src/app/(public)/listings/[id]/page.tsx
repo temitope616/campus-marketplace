@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, Clock, MapPin, Pencil, ShieldCheck, Tag } from "lucide-react";
+import { Bike, CalendarDays, ChevronRight, Clock, MapPin, Pencil, ShieldCheck, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Container } from "@/components/shared/container";
@@ -17,6 +17,8 @@ import { RecentlyViewedRail, TrackRecentlyViewed } from "@/components/listings/r
 import { ReportDialog } from "@/components/listings/report-dialog";
 import { ShareButton } from "@/components/listings/share-button";
 import { getOwnListingStatus, getPublicListing, getRelatedListings, type ListingDetail } from "@/features/listings/queries";
+import { getConversationIdForListing } from "@/features/messaging/queries";
+import { getPlatformSettings } from "@/features/settings/queries";
 import { formatDate } from "@/lib/format";
 import { conditionHints, conditionLabels, listingStatusLabels } from "@/lib/listing-constants";
 import { formatNaira } from "@/lib/money";
@@ -72,7 +74,11 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
 
   const isOwner = viewer?.id === listing.seller.id;
   const sold = listing.status === "sold";
-  const related = await getRelatedListings(listing.id, listing.categoryId);
+  const [related, conversationId, settings] = await Promise.all([
+    getRelatedListings(listing.id, listing.categoryId),
+    viewer && !isOwner ? getConversationIdForListing(viewer.id, listing.id) : Promise.resolve(null),
+    getPlatformSettings(),
+  ]);
 
   return (
     <>
@@ -125,6 +131,11 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
                   <Clock className="size-3.5" aria-hidden="true" /> <TimeAgo date={listing.publishedAt} />
                 </li>
               )}
+              {listing.chowdeckDelivery && (
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-brand-tint px-2.5 py-1 font-medium text-accent-foreground">
+                  <Bike className="size-3.5" aria-hidden="true" /> Chowdeck delivery available
+                </li>
+              )}
             </ul>
 
             <div className="mt-5">
@@ -140,7 +151,15 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
               ) : sold ? (
                 <p className="rounded-lg bg-muted px-3 py-3 text-center text-sm font-medium">This item has been sold.</p>
               ) : (
-                <ContactSeller productId={listing.id} whatsapp={listing.seller.whatsapp} />
+                <ContactSeller
+                  productId={listing.id}
+                  title={listing.title}
+                  whatsapp={listing.seller.whatsapp}
+                  conversationId={conversationId}
+                  loggedIn={Boolean(viewer)}
+                  negotiable={listing.isNegotiable}
+                  securePay={settings.marketplacePaymentsEnabled}
+                />
               )}
             </div>
 
