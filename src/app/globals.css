@@ -1,26 +1,233 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * CampusCycle design tokens
+ * ------------------------------------------------------------------
+ * Brand: deep forest green on warm off-white, near-black ink.
+ * Light theme in :root, dark theme in .dark (toggled by next-themes).
+ * All colours used in components must come from these tokens.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surfaces */
+  --background: #faf9f6; /* warm off-white page */
+  --foreground: #121613; /* near-black ink */
+  --card: #ffffff;
+  --card-foreground: #121613;
+  --popover: #ffffff;
+  --popover-foreground: #121613;
+  --surface-sunken: #f3f2ed; /* bands, inputs on cards */
+
+  /* Brand */
+  --primary: #146c46; /* forest green — 5.9:1 on white */
+  --primary-hover: #0f5838;
+  --primary-foreground: #ffffff;
+  --brand-ink: #0b3d27; /* deep green for dark brand panels */
+  --brand-tint: #e8f2ec; /* very light green wash */
+
+  /* Neutrals */
+  --secondary: #eef1ec;
+  --secondary-foreground: #1d2b22;
+  --muted: #f1f0ea;
+  --muted-foreground: #5c635d; /* 5.8:1 on background */
+  --accent: #e8f2ec;
+  --accent-foreground: #0f5838;
+  --border: #e3e1d9;
+  --input: #d9d7ce;
+  --ring: #146c46;
+
+  /* Status */
+  --destructive: #b42318;
+  --success: #146c46;
+  --warning: #9a5b07;
+  --warning-tint: #fbf0dc;
+  --sponsored: #8a5a0b; /* paid placement label */
+  --sponsored-tint: #fcf3e1;
+
+  /* Charts (admin analytics) */
+  --chart-1: #146c46;
+  --chart-2: #4f9a72;
+  --chart-3: #9cc8ae;
+  --chart-4: #c08a2c;
+  --chart-5: #5c635d;
+
+  --radius: 0.625rem;
+
+  /* Sidebar (dashboard/admin) */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #121613;
+  --sidebar-primary: #146c46;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef1ec;
+  --sidebar-accent-foreground: #121613;
+  --sidebar-border: #e3e1d9;
+  --sidebar-ring: #146c46;
+
+  /* Hero/trust panels: always a deep green surface with light text */
+  --panel: #0b3d27;
+  --panel-accent: #9fd7b7;
+  color-scheme: light;
+}
+
+/* Dark theme: deep green-black surfaces, brighter green so it reads on dark. */
+.dark {
+  --background: #0e1210;
+  --foreground: #e8ece9;
+  --card: #151a17;
+  --card-foreground: #e8ece9;
+  --popover: #181e1a;
+  --popover-foreground: #e8ece9;
+  --surface-sunken: #111613;
+
+  --primary: #3dac76; /* text on it is near-black: 8:1 */
+  --primary-hover: #52bd88;
+  --primary-foreground: #06130c;
+  --brand-ink: #0a2619;
+  --brand-tint: #15291f;
+
+  --secondary: #1d2420;
+  --secondary-foreground: #e1e7e3;
+  --muted: #1a201c;
+  --muted-foreground: #9ba59e; /* 7:1 on background */
+  --accent: #16281e;
+  --accent-foreground: #8fd3ad;
+  --border: #29312c;
+  --input: #343e38;
+  --ring: #3dac76;
+
+  --destructive: #f07462;
+  --success: #3dac76;
+  --warning: #e3a945;
+  --warning-tint: #2a2214;
+  --sponsored: #e7b75c;
+  --sponsored-tint: #2a2215;
+
+  --chart-1: #3dac76;
+  --chart-2: #7cc8a0;
+  --chart-3: #2c6e4f;
+  --chart-4: #e3a945;
+  --chart-5: #9ba59e;
+
+  --sidebar: #151a17;
+  --sidebar-foreground: #e8ece9;
+  --sidebar-primary: #3dac76;
+  --sidebar-primary-foreground: #06130c;
+  --sidebar-accent: #1d2420;
+  --sidebar-accent-foreground: #e8ece9;
+  --sidebar-border: #29312c;
+  --sidebar-ring: #3dac76;
+
+  --panel: #0c2a1c;
+  --panel-accent: #8fd3ad;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
   --font-mono: var(--font-geist-mono);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-surface-sunken: var(--surface-sunken);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-tint: var(--brand-tint);
+  --color-panel: var(--panel);
+  --color-panel-accent: var(--panel-accent);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-sponsored: var(--sponsored);
+  --color-sponsored-tint: var(--sponsored-tint);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --shadow-card: 0 1px 2px rgb(18 22 19 / 0.05), 0 1px 1px rgb(18 22 19 / 0.03);
+  --shadow-raised: 0 4px 16px -4px rgb(18 22 19 / 0.08), 0 1px 3px rgb(18 22 19 / 0.05);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight text-balance;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--brand-tint);
+    color: var(--brand-ink);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* Horizontal scrollers (category rail) without a visible scrollbar */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  /* Naira amounts line up nicely in lists and tables */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }
