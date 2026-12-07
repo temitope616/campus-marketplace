@@ -80,7 +80,7 @@ export function AsciiCycle({ className }: { className?: string }) {
     <pre
       ref={ref}
       aria-hidden="true"
-      className={cn("pointer-events-none font-mono text-[9px] leading-[1.05] tracking-[0.05em] text-primary/80 select-none sm:text-[10px]", className)}
+      className={cn("pointer-events-none font-mono text-[7.5px] leading-[1.05] tracking-[0.05em] text-primary/80 select-none sm:text-[10px]", className)}
     />
   );
 }

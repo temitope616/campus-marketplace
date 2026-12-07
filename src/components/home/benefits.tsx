@@ -35,7 +35,7 @@ export function Benefits() {
             title="Good for your pocket. Good for campus."
             description="Students arrive needing the same things graduating students leave behind. CampusCycle closes that loop."
           />
-          <AsciiCycle className="mt-6 hidden overflow-hidden sm:block" />
+          <AsciiCycle className="mx-auto mt-6 w-fit max-w-full overflow-hidden lg:mx-0" />
         </div>
         <ul className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
           {benefits.map(({ icon: Icon, title, body }) => (

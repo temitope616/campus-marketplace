@@ -60,7 +60,7 @@ export function Hero() {
 
         {/* Visual: what students trade here. Category tiles, not fake listings. */}
         <div className="relative cc-reveal">
-          <TiltPanel className="cc-spread rounded-2xl bg-panel p-5 text-white shadow-raised sm:p-7">
+          <TiltPanel className="rounded-2xl bg-panel p-5 text-white shadow-raised sm:p-7">
             <span aria-hidden="true" className="cc-tilt-glare" />
             <div className="cc-depth flex items-center justify-between" style={{ "--z": "18px" } as React.CSSProperties}>
               <p className="text-sm font-medium text-white/70">What students trade here</p>

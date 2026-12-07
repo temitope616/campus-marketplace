@@ -18,22 +18,28 @@ export async function CategoryGrid() {
           description="Everything a student needs, from first-year textbooks to final-year laptops."
         />
 
-        {/* Phones & tablets: simple grid. */}
-        <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:hidden">
-          {categories.map(({ id, slug, name, icon, activeCount }) => {
+        {/* Phones & tablets: swipeable photo cards (the accordion needs a wide screen). */}
+        <ul className="no-scrollbar -mx-4 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:hidden">
+          {categories.map(({ id, slug, name, icon, activeCount, coverPublicId }) => {
             const Icon = getCategoryIcon(icon);
             return (
-              <li key={id}>
+              <li key={id} className="cc-swipe-card w-[42%] shrink-0 snap-start sm:w-[28%]">
                 <Link
                   href={`/marketplace?category=${slug}`}
-                  className="group flex h-full flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-card transition-[border-color,box-shadow] outline-none hover:border-primary/40 hover:shadow-raised focus-visible:ring-3 focus-visible:ring-ring/30"
+                  className="relative flex aspect-[3/4] overflow-hidden rounded-xl bg-panel text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-lg bg-brand-tint text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                    <Icon aria-hidden="true" className="size-5" />
-                  </span>
-                  <span>
-                    <span className="block text-sm leading-snug font-medium">{name}</span>
-                    {activeCount > 0 && <span className="mt-0.5 block text-xs text-muted-foreground">{pluralize(activeCount, "item")}</span>}
+                  {coverPublicId ? (
+                    <span className="absolute inset-0">
+                      <ListingImage publicId={coverPublicId} alt="" sizes="(min-width: 640px) 28vw, 42vw" />
+                    </span>
+                  ) : (
+                    <span aria-hidden="true" className="cc-dither absolute inset-0" />
+                  )}
+                  <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/0" />
+                  <span className="relative mt-auto p-3">
+                    <Icon aria-hidden="true" className="size-5 text-panel-accent" />
+                    <span className="mt-2 block text-sm leading-snug font-semibold">{name}</span>
+                    <span className="mt-0.5 block text-xs text-white/75">{activeCount > 0 ? pluralize(activeCount, "item") : "Be the first"}</span>
                   </span>
                 </Link>
               </li>

@@ -29,6 +29,10 @@ export function ParticlePortrait({ text, className }: { text: string; className?
       const rect = canvas!.getBoundingClientRect();
       w = rect.width;
       h = rect.height;
+      if (w < 10 || h < 10) {
+        particles = []; // hidden (e.g. the desktop panel on a phone) — rebuilt by ResizeObserver if it appears
+        return;
+      }
       canvas!.width = w * dpr;
       canvas!.height = h * dpr;
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -48,7 +52,9 @@ export function ParticlePortrait({ text, className }: { text: string; className?
       o.fillStyle = "#fff";
       o.fillText(text, 0, h / 2);
       const data = o.getImageData(0, 0, off.width, off.height).data;
-      const gap = w < 420 ? 4 : 5;
+      // Smaller canvases need denser, finer particles to stay readable.
+      const gap = h < 90 ? 2 : w < 420 ? 4 : 5;
+      const radius = h < 90 ? 0.55 : 1;
       const next: P[] = [];
       for (let y = 0; y < off.height; y += gap) {
         for (let x = 0; x < off.width; x += gap) {
@@ -60,7 +66,7 @@ export function ParticlePortrait({ text, className }: { text: string; className?
               ty: y,
               vx: 0,
               vy: 0,
-              r: 1 + Math.random() * 0.9,
+              r: radius + Math.random() * radius * 0.8,
             });
           }
         }
@@ -127,6 +133,9 @@ export function ParticlePortrait({ text, className }: { text: string; className?
     const ro = new ResizeObserver(() => build());
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("pointerdown", onMove); // a tap scatters too
+    canvas.addEventListener("pointerup", onLeave);
+    canvas.addEventListener("pointercancel", onLeave);
     io.observe(canvas);
     ro.observe(canvas);
     return () => {
@@ -135,8 +144,11 @@ export function ParticlePortrait({ text, className }: { text: string; className?
       ro.disconnect();
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
+      canvas.removeEventListener("pointerdown", onMove);
+      canvas.removeEventListener("pointerup", onLeave);
+      canvas.removeEventListener("pointercancel", onLeave);
     };
   }, [text]);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className={cn("block h-24 w-full text-panel-accent", className)} />;
+  return <canvas ref={canvasRef} aria-hidden="true" className={cn("block h-24 w-full touch-pan-y", className)} />;
 }

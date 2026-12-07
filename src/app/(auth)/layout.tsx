@@ -22,7 +22,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           CampusCycle
         </Link>
         <div className="max-w-md">
-          <ParticlePortrait text="CampusCycle" className="mb-8 h-28" />
+          <ParticlePortrait text="CampusCycle" className="mb-8 h-28 text-panel-accent" />
           <h2 className="text-3xl leading-tight font-semibold">{siteConfig.tagline}</h2>
           <p className="mt-3 text-white/70">
             The independent marketplace where {siteConfig.university.shortName} students buy and sell laptops, phones, textbooks
@@ -43,6 +43,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <main className="flex flex-col px-4 py-6 sm:px-8">
         <div className="lg:hidden">
           <Logo />
+          {/* Phones: the particle word, smaller, above the form. Touch and drag to scatter it. */}
+          <ParticlePortrait text="CampusCycle" className="mt-5 h-14 text-primary" />
         </div>
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">{children}</div>
       </main>
