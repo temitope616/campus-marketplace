@@ -32,7 +32,7 @@ function layout({ heading, body, ctaLabel, ctaUrl, footnote }: {
 <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:#5c635d;word-break:break-all">If the button doesn't work, copy this link into your browser:<br>${ctaUrl}</p>
 </td></tr>
 </table>
-<p style="font-size:12px;color:#5c635d;margin:16px 0 0">CampusCycle — the student marketplace for LASU.</p>
+<p style="font-size:12px;color:#5c635d;margin:16px 0 0">CampusCycle — an independent student marketplace for LASU students. Not affiliated with Lagos State University.</p>
 </td></tr></table>
 </body></html>`;
 }

@@ -1,35 +1,50 @@
 import Link from "next/link";
 import { ContentPage } from "@/components/shared/content-page";
+import { FeeRules } from "@/components/shared/fee-rules";
+import { independenceStatement, paymentRules } from "@/lib/policy";
 
 export const metadata = { title: "How it works" };
 
 export default function HowItWorksPage() {
   return (
-    <ContentPage title="How CampusCycle works" intro="A marketplace for LASU students to buy and sell with each other — simply and safely.">
+    <ContentPage title="How CampusCycle works" intro="An independent marketplace where LASU students buy and sell with each other — simply and safely.">
       <section>
         <h2>Selling</h2>
         <ul>
           <li>Create a free account and confirm your email.</li>
-          <li>Verify you&apos;re a LASU student with your matric number and a photo of your student ID, course form or fees receipt.</li>
+          <li>Verify you&apos;re a LASU student with your matric number and a photo of your student ID, course form or school fees receipt.</li>
           <li>List your item with clear photos, a fair price and an honest description.</li>
           <li>Our team checks the listing (usually within a few hours), then it goes live.</li>
-          <li>Answer buyers, agree a price, and meet in a public place on campus.</li>
+          <li>Chat with buyers. When a buyer pays through CampusCycle, hand over the item (in person or by Chowdeck).</li>
+          <li>Once the buyer confirms they received it, the money — minus our commission — lands in your CampusCycle balance. Withdraw it to your bank any time.</li>
         </ul>
       </section>
       <section>
         <h2>Buying</h2>
         <ul>
-          <li>Search or browse by category, price and condition.</li>
-          <li>Save items with the heart to watch their price.</li>
-          <li>Contact the seller, agree where to meet, inspect the item, then pay.</li>
+          <li>Search or browse by category, price and condition. Save items with the heart to watch their price.</li>
+          <li>Message the seller or make an offer — your phone number stays private.</li>
+          <li>Top up your wallet and pay through CampusCycle. Choose to meet on campus or get it delivered by Chowdeck.</li>
+          <li>Check the item, then tap &quot;I received it&quot;. If something is wrong, open a dispute and we hold the money while we look into it.</li>
         </ul>
       </section>
       <section>
-        <h2>Payments</h2>
-        <p>
-          CampusCycle doesn&apos;t hold your money. Buyers pay sellers directly when they meet. Sellers can optionally pay a small fee to
-          feature a listing so more students see it.
-        </p>
+        <h2>Two ways to pay</h2>
+        <ul>
+          <li>
+            <strong>Recommended:</strong> {paymentRules.secure}
+          </li>
+          <li>{paymentRules.inPerson}</li>
+        </ul>
+      </section>
+      <section id="fees">
+        <h2>Fees — who pays what</h2>
+        <p className="mb-3 text-muted-foreground">This is the only fee rule on CampusCycle. You always see the exact amount before you pay.</p>
+        <FeeRules />
+      </section>
+      <section>
+        <h2>About us</h2>
+        <p>{independenceStatement}</p>
       </section>
       <p>
         Ready? <Link href="/marketplace" className="font-medium text-primary hover:underline">Browse the marketplace</Link> or{" "}

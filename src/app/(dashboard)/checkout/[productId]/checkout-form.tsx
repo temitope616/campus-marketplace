@@ -89,6 +89,7 @@ export function CheckoutForm({
           </div>
           <Row label="Wallet balance" value={formatKobo(balanceKobo)} muted />
         </dl>
+        <p className="mt-3 text-xs text-muted-foreground">No service fee for buyers — the seller pays CampusCycle&apos;s commission from their side.</p>
       </section>
 
       <p className="flex items-start gap-2 rounded-lg bg-brand-tint px-3.5 py-3 text-sm text-accent-foreground">

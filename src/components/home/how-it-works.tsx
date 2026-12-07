@@ -4,13 +4,13 @@ import { Container, SectionHeading } from "@/components/shared/container";
 const selling = [
   { icon: UserCheck, title: "Verify you're a student", body: "Sign up and confirm your matric number once. Buyers see your verified badge." },
   { icon: Camera, title: "List in minutes", body: "Add clear photos, a fair price in naira, the condition and where on campus to meet." },
-  { icon: Handshake, title: "Chat and sell", body: "Answer questions in the app, agree a price and meet the buyer somewhere public." },
+  { icon: Handshake, title: "Sell and get paid", body: "Agree a price in chat and hand over the item. Your money (minus our commission) arrives once the buyer confirms." },
 ];
 
 const buying = [
   { icon: Search, title: "Find what you need", body: "Search and filter by category, price and condition — no more scrolling WhatsApp groups." },
   { icon: MessageCircle, title: "Message the seller", body: "Ask questions or make an offer without giving out your phone number." },
-  { icon: ShieldCheck, title: "Meet, inspect, then pay", body: "Check the item works before you pay. Report anything that doesn't feel right." },
+  { icon: ShieldCheck, title: "Pay safely", body: "Pay through CampusCycle. The seller only gets the money after you confirm you received the item." },
 ];
 
 function Steps({ heading, steps }: { heading: string; steps: typeof selling }) {
@@ -47,7 +47,7 @@ export function HowItWorks() {
         <SectionHeading
           eyebrow="How CampusCycle works"
           title="Simple for sellers. Safe for buyers."
-          description="CampusCycle connects you with other students. You meet in person to complete the deal — no money is held by the platform."
+          description="Listing is free and buyers pay no service fee. When you pay through CampusCycle, we hold the money until the item is in your hands."
         />
         <div className="mt-10 grid gap-5 lg:grid-cols-2">
           <Steps heading="Selling" steps={selling} />

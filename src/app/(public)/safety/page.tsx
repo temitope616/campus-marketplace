@@ -1,4 +1,5 @@
 import { ContentPage } from "@/components/shared/content-page";
+import { paymentRules } from "@/lib/policy";
 
 export const metadata = { title: "Safety tips" };
 
@@ -16,9 +17,11 @@ export default function SafetyPage() {
       <section>
         <h2>Paying</h2>
         <ul>
-          <li>Inspect the item and test it (switch on laptops and phones, check chargers) before paying.</li>
-          <li>Never send money in advance to someone you haven&apos;t met, even for &quot;delivery&quot; or &quot;to hold the item&quot;.</li>
-          <li>If you transfer money, confirm it has arrived before the seller hands over the item, and vice versa.</li>
+          <li>
+            <strong>Safest:</strong> {paymentRules.secure} Only tap &quot;I received it&quot; after you&apos;ve checked the item works.
+          </li>
+          <li>{paymentRules.inPerson}</li>
+          <li>Never send money outside CampusCycle to someone you haven&apos;t met, even for &quot;delivery&quot; or &quot;to hold the item&quot;.</li>
         </ul>
       </section>
       <section>

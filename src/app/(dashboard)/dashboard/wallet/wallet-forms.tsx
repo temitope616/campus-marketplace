@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CircleCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ditherBurst } from "@/components/fx/dither-burst";
 import { confirmDepositAction, getBanksAction, lookupAccountAction, requestWithdrawalAction, saveBankAccountAction, startDepositAction } from "@/features/wallet/actions";
 import { depositProcessingFee } from "@/lib/fees";
 import { formatKobo, formatNaira } from "@/lib/money";
@@ -73,6 +74,7 @@ export function DepositConfirmer({ reference }: { reference: string }) {
       }
       if (res.status === "credited" || res.status === "already") {
         setState("done");
+        if (res.status === "credited") ditherBurst();
         router.replace("/dashboard/wallet");
         router.refresh();
       } else setState(res.status === "failed" ? "failed" : "pending");

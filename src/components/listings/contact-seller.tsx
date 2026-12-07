@@ -133,7 +133,7 @@ export function ContactSeller({
             {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
             Send message
           </Button>
-          <p className="text-center text-xs text-muted-foreground">Never pay before you&apos;ve seen the item.</p>
+          <p className="text-center text-xs text-muted-foreground">{securePay ? "Pay through CampusCycle to stay protected — never send money outside the app before you have the item." : "Only pay after you have inspected the item in person."}</p>
         </DialogContent>
       </Dialog>
     </div>

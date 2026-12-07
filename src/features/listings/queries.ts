@@ -112,7 +112,7 @@ function cardQuery() {
 /* Categories & locations                                              */
 /* ------------------------------------------------------------------ */
 
-export type CategoryOption = { id: string; name: string; slug: string; icon: string; activeCount: number };
+export type CategoryOption = { id: string; name: string; slug: string; icon: string; activeCount: number; coverPublicId?: string | null };
 
 export async function getCategoriesWithCounts(): Promise<CategoryOption[]> {
   "use cache";
@@ -126,7 +126,14 @@ export async function getCategoriesWithCounts(): Promise<CategoryOption[]> {
       icon: categories.icon,
       activeCount: sql<number>`(
         SELECT count(*)::int FROM ${products} p
-        WHERE p.category_id = ${categories.id} AND p.status = 'active' AND p.deleted_at IS NULL
+        WHERE p.category_id = "categories"."id" AND p.status = 'active' AND p.deleted_at IS NULL
+      )`,
+      coverPublicId: sql<string | null>`(
+        SELECT pi.public_id FROM ${productImages} pi
+        JOIN ${products} p ON p.id = pi.product_id
+        WHERE p.category_id = "categories"."id" AND p.status = 'active' AND p.deleted_at IS NULL AND pi.position = 0
+        ORDER BY p.published_at DESC NULLS LAST
+        LIMIT 1
       )`,
     })
     .from(categories)

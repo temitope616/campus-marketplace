@@ -1,5 +1,6 @@
 import { Leaf, MapPin, PiggyBank, Wallet } from "lucide-react";
 import { Container, SectionHeading } from "@/components/shared/container";
+import { AsciiCycle } from "@/components/fx/ascii-cycle";
 
 const benefits = [
   {
@@ -15,7 +16,7 @@ const benefits = [
   {
     icon: MapPin,
     title: "Close to you",
-    body: "Sellers are on or around campus, so there's no waybill fee and no waiting for delivery.",
+    body: "Sellers are on or around campus, so you can meet the same day for free — or choose Chowdeck delivery if you can't.",
   },
   {
     icon: Leaf,
@@ -28,12 +29,14 @@ export function Benefits() {
   return (
     <section className="border-t border-border py-14 sm:py-20">
       <Container className="cc-reveal grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <SectionHeading
-          className="self-start"
-          eyebrow="Why second-hand"
-          title="Good for your pocket. Good for campus."
-          description="Students arrive needing the same things graduating students leave behind. CampusCycle closes that loop."
-        />
+        <div className="self-start">
+          <SectionHeading
+            eyebrow="Why second-hand"
+            title="Good for your pocket. Good for campus."
+            description="Students arrive needing the same things graduating students leave behind. CampusCycle closes that loop."
+          />
+          <AsciiCycle className="mt-6 hidden overflow-hidden sm:block" />
+        </div>
         <ul className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
           {benefits.map(({ icon: Icon, title, body }) => (
             <li key={title}>

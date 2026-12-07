@@ -7,7 +7,7 @@ const points = [
   { icon: BadgeCheck, title: "Student verification", body: "Sellers confirm their matric number and student ID before they can publish listings." },
   { icon: EyeOff, title: "Private by default", body: "Your phone number stays hidden. Talk in the app, share contacts only if you choose to." },
   { icon: Flag, title: "Report and block", body: "Flag suspicious listings or users in one tap. Our team reviews every report." },
-  { icon: Users, title: "Meet in public", body: "Trade at busy spots on campus during the day, and inspect the item before you pay." },
+  { icon: Users, title: "Meet in public", body: "Trade at busy spots on campus during the day, and check the item before you tap \"I received it\"." },
 ];
 
 export function TrustSafety() {
@@ -18,8 +18,7 @@ export function TrustSafety() {
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-panel-accent">Trust &amp; safety</p>
           <h2 className="text-2xl font-semibold sm:text-[1.75rem]">Built so students can trade with confidence</h2>
           <p className="mt-3 text-[0.9375rem] leading-relaxed text-white/70">
-            CampusCycle never asks you to pay a stranger in advance. Agree in the app, meet, check the
-            item, then pay.
+            Pay through CampusCycle and the seller only gets your money after you confirm you received the item. Nothing reaches a stranger before you have it.
           </p>
           <Button asChild variant="secondary" className="mt-6">
             <Link href="/safety">

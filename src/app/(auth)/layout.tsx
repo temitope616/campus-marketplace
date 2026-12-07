@@ -2,11 +2,13 @@ import Link from "next/link";
 import { BadgeCheck, EyeOff, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { siteConfig } from "@/lib/site-config";
+import { independenceShort } from "@/lib/policy";
+import { ParticlePortrait } from "@/components/fx/particle-portrait";
 
 const points = [
   { icon: BadgeCheck, text: "Trade with verified LASU students" },
   { icon: EyeOff, text: "Chat without sharing your phone number" },
-  { icon: ShieldCheck, text: "Every listing is reviewed before it goes live" },
+  { icon: ShieldCheck, text: "Your payment is held until you confirm you received the item" },
 ];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -20,9 +22,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           CampusCycle
         </Link>
         <div className="max-w-md">
+          <ParticlePortrait text="CampusCycle" className="mb-8 h-28" />
           <h2 className="text-3xl leading-tight font-semibold">{siteConfig.tagline}</h2>
           <p className="mt-3 text-white/70">
-            The marketplace where {siteConfig.university.shortName} students buy and sell laptops, phones, textbooks
+            The independent marketplace where {siteConfig.university.shortName} students buy and sell laptops, phones, textbooks
             and hostel essentials.
           </p>
           <ul className="mt-8 space-y-3.5">
@@ -34,7 +37,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ul>
         </div>
-        <p className="text-xs text-white/50">Not an official {siteConfig.university.shortName} service.</p>
+        <p className="text-xs text-white/50">{independenceShort}</p>
       </aside>
 
       <main className="flex flex-col px-4 py-6 sm:px-8">

@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ditherBurst } from "@/components/fx/dither-burst";
 import { confirmReceivedAction, markDeliveredAction, openDisputeAction, sellerCancelOrderAction } from "@/features/orders/actions";
 
 type Kind = "confirm" | "dispute" | "cancel" | null;
@@ -16,10 +17,11 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
   const [dialog, setDialog] = useState<Kind>(null);
   const [reason, setReason] = useState("");
 
-  function run(fn: () => Promise<{ ok: boolean; message?: string; error?: string }>) {
+  function run(fn: () => Promise<{ ok: boolean; message?: string; error?: string }>, celebrate = false) {
     start(async () => {
       const res = await fn();
       if (res.ok) {
+        if (celebrate) ditherBurst();
         toast.success(res.message ?? "Done");
         setDialog(null);
         router.refresh();
@@ -85,8 +87,10 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
               variant={dialog === "confirm" ? "default" : "destructive"}
               disabled={pending || (dialog === "dispute" && reason.trim().length < 10)}
               onClick={() =>
-                run(() =>
-                  dialog === "confirm" ? confirmReceivedAction(orderId) : dialog === "dispute" ? openDisputeAction(orderId, reason) : sellerCancelOrderAction(orderId)
+                run(
+                  () =>
+                    dialog === "confirm" ? confirmReceivedAction(orderId) : dialog === "dispute" ? openDisputeAction(orderId, reason) : sellerCancelOrderAction(orderId),
+                  dialog === "confirm"
                 )
               }
             >

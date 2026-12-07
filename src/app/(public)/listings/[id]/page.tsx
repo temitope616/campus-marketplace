@@ -177,8 +177,8 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
             </p>
             <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
               <li>• Meet in a busy, public place on campus.</li>
-              <li>• Inspect the item before you pay.</li>
-              <li>• Never send money in advance to someone you haven&apos;t met.</li>
+              <li>• Pay through CampusCycle — the seller is paid only after you confirm.</li>
+              <li>• Never send money outside the app to someone you haven&apos;t met.</li>
             </ul>
             <Link href="/safety" className="mt-2 inline-block text-sm font-medium text-primary hover:underline">
               More safety tips

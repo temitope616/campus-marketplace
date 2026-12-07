@@ -96,7 +96,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                   {!isBuyer && (
                     <>
                       <div>
-                        <dt className="text-muted-foreground">CampusCycle fee</dt>
+                        <dt className="text-muted-foreground">CampusCycle commission (paid by you, the seller)</dt>
                         <dd className="font-semibold tabular">−{formatKobo(o.commissionKobo)}</dd>
                       </div>
                       <div>

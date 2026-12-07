@@ -50,7 +50,7 @@ export default async function SellPage() {
 
   return (
     <>
-      <PageHeader title="Sell an item" description="Listing is free. Good photos and an honest description help it sell faster." />
+      <PageHeader title="Sell an item" description="Listing is free. When it sells through CampusCycle, our commission comes out of your payout — buyers pay no extra fee." />
       <ListingForm
         mode="create"
         action={createListingAction}

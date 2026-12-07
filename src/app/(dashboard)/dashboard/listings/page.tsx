@@ -4,6 +4,7 @@ import { Eye, Heart, Plus, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { FormAlert } from "@/components/forms/form-controls";
+import { Celebrate } from "@/components/fx/celebrate";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ListingImage } from "@/components/listings/listing-image";
 import { getMyListings, type MyListing } from "@/features/listings/queries";
@@ -75,6 +76,7 @@ export default async function MyListingsPage({ searchParams }: PageProps<"/dashb
         }
       />
 
+      {created && <Celebrate />}
       {(created || updated) && <FormAlert className="mb-5" state={{ status: "success", message: created ?? updated }} />}
 
       {listings.length > 0 && (

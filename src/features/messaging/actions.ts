@@ -186,7 +186,7 @@ export async function respondToOfferAction(messageId: string, decision: "accepte
       conversationId: c.id,
       senderId: me.id,
       kind: "system",
-      body: decision === "accepted" ? `Offer of ${amountText} accepted. Agree where to meet and inspect the item before paying.` : `Offer of ${amountText} declined.`,
+      body: decision === "accepted" ? `Offer of ${amountText} accepted. Pay through CampusCycle to stay protected, then agree where to meet.` : `Offer of ${amountText} declined.`,
     });
     const now = new Date();
     await tx.update(conversations).set({ lastMessageAt: now, sellerLastReadAt: now }).where(eq(conversations.id, c.id));
