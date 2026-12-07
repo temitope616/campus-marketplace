@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Eye, MoreHorizontal, Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { CircleCheck, Eye, MoreHorizontal, Pause, Pencil, Play, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +63,13 @@ export function ListingActionsMenu({ listing }: { listing: Pick<MyListing, "id" 
             <DropdownMenuItem asChild>
               <Link href={`/dashboard/listings/${listing.id}/edit`}>
                 <Pencil /> Edit
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {s === "active" && (
+            <DropdownMenuItem asChild>
+              <Link href={`/dashboard/listings/${listing.id}/promote`}>
+                <Sparkles /> Feature this listing
               </Link>
             </DropdownMenuItem>
           )}

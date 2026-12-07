@@ -1,12 +1,14 @@
 import { readSettings } from "@/features/settings/queries";
 import { requireAdmin } from "@/lib/session";
+import { getAllPackages } from "@/features/featured/queries";
 import { SettingsForm } from "./settings-form";
+import { PackagesForm } from "./packages-form";
 
 export const metadata = { title: "Settings & fees" };
 
 export default async function AdminSettingsPage() {
   const admin = await requireAdmin();
-  const s = await readSettings();
+  const [s, packages] = await Promise.all([readSettings(), getAllPackages()]);
   return (
     <>
       <h1 className="text-2xl font-semibold">Settings &amp; fees</h1>
@@ -32,6 +34,7 @@ export default async function AdminSettingsPage() {
           contactPhone: s.contactPhone ?? "",
         }}
       />
+      <PackagesForm packages={packages} canEdit={admin.isSuperAdmin} />
     </>
   );
 }

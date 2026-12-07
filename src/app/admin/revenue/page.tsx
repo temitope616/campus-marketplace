@@ -11,9 +11,10 @@ export default async function RevenuePage() {
   const max = Math.max(1, ...monthly.map((m) => m.earned));
 
   const cards = [
-    { label: "Total earned", value: formatKobo(totals.commission + totals.delivery), strong: true },
+    { label: "Total earned", value: formatKobo(totals.commission + totals.delivery + totals.featured), strong: true },
     { label: "From item commission", value: formatKobo(totals.commission) },
     { label: "From deliveries", value: formatKobo(totals.delivery) },
+    { label: `From featured listings (${totals.featuredCount})`, value: formatKobo(totals.featured) },
     { label: "Last 30 days", value: formatKobo(totals.last30) },
   ];
   const money = [
@@ -27,9 +28,9 @@ export default async function RevenuePage() {
   return (
     <>
       <h1 className="text-2xl font-semibold">Revenue</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Earnings are recorded when an order completes ({totals.orders} completed so far).</p>
+      <p className="mt-1 text-sm text-muted-foreground">Order earnings are recorded when an order completes ({totals.orders} completed so far). Featured-listing fees are earned when paid.</p>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {cards.map((c) => (
           <div key={c.label} className={`rounded-xl p-4 shadow-card ${c.strong ? "bg-panel text-white" : "border border-border bg-card"}`}>
             <p className={`text-xs ${c.strong ? "text-white/70" : "text-muted-foreground"}`}>{c.label}</p>
@@ -41,7 +42,7 @@ export default async function RevenuePage() {
       <section className="mt-6 rounded-xl border border-border bg-card p-5 shadow-card">
         <h2 className="font-sans text-base font-semibold tracking-normal">Monthly earnings</h2>
         {monthly.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">No completed orders yet.</p>
+          <p className="mt-3 text-sm text-muted-foreground">No earnings yet.</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {monthly.map((m) => (

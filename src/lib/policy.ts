@@ -35,6 +35,11 @@ export const feeRules: FeeRule[] = [
     what: "Paystack's processing fee",
     detail: "Paystack charges a card/bank fee on top-ups. Whoever tops up pays it, and it's shown before you pay, so your wallet gets the full amount.",
   },
+  {
+    who: "Featured (optional)",
+    what: "Seller pays for a boost",
+    detail: "Sellers can choose to pay from their wallet to show a listing at the top for a few days. Nobody has to.",
+  },
   { who: "Withdrawals", what: "Free", detail: "Moving your balance to your bank account costs you nothing." },
 ];
 

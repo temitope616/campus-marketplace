@@ -91,6 +91,7 @@ export const walletEntryType = pgEnum("wallet_entry_type", [
   "withdrawal",
   "withdrawal_reversal",
   "adjustment",
+  "featured", // seller paid from wallet to promote a listing
 ]);
 
 export const withdrawalStatus = pgEnum("withdrawal_status", ["pending", "processing", "success", "failed", "rejected"]);

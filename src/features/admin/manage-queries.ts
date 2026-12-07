@@ -64,6 +64,12 @@ export async function getRevenue() {
       last30: sql<number>`COALESCE(SUM(${commissions.amountKobo} + ${commissions.deliveryEarningKobo}) FILTER (WHERE ${commissions.createdAt} > now() - interval '30 days'), 0)::int`,
     })
     .from(commissions);
+  const [featured] = await db.execute<{ total: number; last30: number; count: number }>(sql`
+    SELECT COALESCE(SUM(amount_kobo), 0)::int AS total,
+           COALESCE(SUM(amount_kobo) FILTER (WHERE paid_at > now() - interval '30 days'), 0)::int AS last30,
+           count(*)::int AS count
+    FROM payments WHERE purpose = 'featured_listing' AND status = 'success'
+  `);
   const [flows] = await db.execute<{ escrow: number; wallets: number; deposits: number; withdrawn: number; gmv: number }>(sql`
     SELECT
       COALESCE((SELECT SUM(amount_kobo) FROM transactions WHERE status IN ('paid','disputed')), 0)::int AS escrow,
@@ -73,14 +79,18 @@ export async function getRevenue() {
       COALESCE((SELECT SUM(amount_kobo) FROM transactions WHERE status = 'completed'), 0)::int AS gmv
   `);
   const monthly = await db.execute<{ month: string; earned: number }>(sql`
-    SELECT to_char(date_trunc('month', created_at), 'Mon YYYY') AS month,
-           SUM(amount_kobo + delivery_earning_kobo)::int AS earned
-    FROM commissions
-    WHERE created_at > now() - interval '6 months'
-    GROUP BY date_trunc('month', created_at)
-    ORDER BY date_trunc('month', created_at)
+    SELECT to_char(m, 'Mon YYYY') AS month, SUM(earned)::int AS earned
+    FROM (
+      SELECT date_trunc('month', created_at) AS m, amount_kobo + delivery_earning_kobo AS earned
+      FROM commissions WHERE created_at > now() - interval '6 months'
+      UNION ALL
+      SELECT date_trunc('month', paid_at), amount_kobo
+      FROM payments WHERE purpose = 'featured_listing' AND status = 'success' AND paid_at > now() - interval '6 months'
+    ) e
+    GROUP BY m
+    ORDER BY m
   `);
-  return { totals, flows, monthly };
+  return { totals: { ...totals, featured: featured.total, featuredCount: featured.count, last30: totals.last30 + featured.last30 }, flows, monthly };
 }
 
 export async function getWithdrawalsForAdmin() {

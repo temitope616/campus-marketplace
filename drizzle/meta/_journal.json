@@ -43,6 +43,13 @@
       "when": 1796386941054,
       "tag": "0005_payment_wallet_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796658959874,
+      "tag": "0006_featured_wallet",
+      "breakpoints": true
     }
   ]
 }
