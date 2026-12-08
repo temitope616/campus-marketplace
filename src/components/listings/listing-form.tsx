@@ -269,11 +269,12 @@ export function ListingForm({
           </p>
         )}
 
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:p-0">
+        {/* Phones: one compact row pinned to the bottom (preview icon · draft · submit). */}
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t border-border bg-background/95 px-4 py-2.5 backdrop-blur sm:static sm:mx-0 sm:justify-end sm:border-0 sm:bg-transparent sm:p-0">
           <Sheet>
             <SheetTrigger asChild>
-              <Button type="button" variant="ghost" className="lg:hidden">
-                <Eye data-icon="inline-start" /> Preview
+              <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 lg:hidden" aria-label="Preview listing">
+                <Eye />
               </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="rounded-t-2xl px-5 pb-8">
@@ -285,11 +286,12 @@ export function ListingForm({
             </SheetContent>
           </Sheet>
           {mode !== "edit-live" && (
-            <SubmitButton name="intent" value="draft" variant="outline" disabled={uploading} pendingLabel="Saving…">
-              Save draft
+            <SubmitButton name="intent" value="draft" variant="outline" disabled={uploading} pendingLabel="Saving…" className="h-11 shrink-0 px-3 sm:px-4">
+              <span className="sm:hidden">Draft</span>
+              <span className="hidden sm:inline">Save draft</span>
             </SubmitButton>
           )}
-          <SubmitButton name="intent" value="submit" disabled={uploading} pendingLabel="Saving…" className="sm:min-w-44">
+          <SubmitButton name="intent" value="submit" disabled={uploading} pendingLabel="Saving…" className="h-11 min-w-0 flex-1 sm:min-w-44 sm:flex-none">
             {uploading ? "Waiting for photos…" : submitLabel}
           </SubmitButton>
         </div>

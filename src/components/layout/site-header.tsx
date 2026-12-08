@@ -9,7 +9,7 @@ import { mainNav } from "@/lib/site-config";
 export function SiteHeader({ showCategories = true }: { showCategories?: boolean }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <Logo />
 
         <SearchBar className="mx-2 hidden max-w-md md:block lg:mx-6" />

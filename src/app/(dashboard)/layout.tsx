@@ -11,8 +11,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <>
       <SiteHeader showCategories={false} />
-      <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-10 md:py-10 lg:px-8">
-        <aside className="md:sticky md:top-24 md:self-start">
+      {/* grid-cols-[minmax(0,1fr)] on phones stops the scrolling tab bar from stretching the page wider than the screen. */}
+      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5 sm:px-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-10 md:py-10 lg:px-8">
+        <aside className="min-w-0 md:sticky md:top-24 md:self-start">
           <Suspense fallback={<DashboardNavLinks pathname="" />}>
             <DashboardNav />
           </Suspense>

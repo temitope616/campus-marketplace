@@ -29,7 +29,7 @@ export function Benefits() {
   return (
     <section className="border-t border-border py-14 sm:py-20">
       <Container className="cc-reveal grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <div className="self-start">
+        <div className="min-w-0 self-start">
           <SectionHeading
             eyebrow="Why second-hand"
             title="Good for your pocket. Good for campus."
