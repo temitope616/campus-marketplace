@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { SearchX, X } from "lucide-react";
+import { LayoutGrid, SearchX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/shared/container";
 import { EmptyState } from "@/components/shared/empty-state";
-import { SearchBar } from "@/components/layout/search-bar";
 import { ListingGrid, ListingGridSkeleton } from "@/components/listings/listing-grid";
 import { DesktopFilters, MobileFilters } from "@/components/listings/marketplace-filters";
 import { Pagination } from "@/components/listings/pagination";
@@ -15,6 +14,8 @@ import { getCategoriesWithCounts, parseFilters, searchListings, type ListingFilt
 import { pluralize } from "@/lib/format";
 import { conditionLabels } from "@/lib/listing-constants";
 import { formatNaira } from "@/lib/money";
+import { getCategoryIcon } from "@/lib/category-icons";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Marketplace",
@@ -64,9 +65,31 @@ async function MarketplaceResults({ searchParams }: { searchParams: PageProps<"/
       <DesktopFilters filters={filters} categories={categories} />
 
       <div className="min-w-0">
-        <div className="mb-4 md:hidden">
-          <SearchBar defaultValue={filters.q} />
-        </div>
+        {/* Phones & tablets: swipeable category chips (desktop has the sidebar). */}
+        <nav aria-label="Categories" className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:hidden">
+          {[{ slug: "", name: "All", icon: "layout-grid" }, ...categories].map((c, i) => {
+            const active = (filters.category ?? "") === c.slug;
+            const Icon = c.slug ? getCategoryIcon(c.icon) : LayoutGrid;
+            const sp = new URLSearchParams();
+            if (filters.q) sp.set("q", filters.q);
+            if (c.slug) sp.set("category", c.slug);
+            return (
+              <Link
+                key={c.slug || "all"}
+                href={sp.size ? `/marketplace?${sp}` : "/marketplace"}
+                aria-current={active ? "page" : undefined}
+                style={{ "--i": i } as React.CSSProperties}
+                className={cn(
+                  "cc-stagger cc-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-medium transition-colors",
+                  active ? "border-primary bg-primary text-primary-foreground shadow-float" : "border-border bg-card text-muted-foreground"
+                )}
+              >
+                <Icon aria-hidden="true" className="size-3.5" />
+                {c.name}
+              </Link>
+            );
+          })}
+        </nav>
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>

@@ -4,10 +4,12 @@ import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ListingImage } from "./listing-image";
+import { ZoomViewer } from "./zoom-viewer";
 
 /** Swipeable on phones (scroll-snap), arrows + thumbnails on larger screens. */
 export function ImageGallery({ images, title, sold }: { images: { publicId: string }[]; title: string; sold?: boolean }) {
   const [index, setIndex] = useState(0);
+  const [viewer, setViewer] = useState<number | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
   if (images.length === 0) {
@@ -40,15 +42,30 @@ export function ImageGallery({ images, title, sold }: { images: { publicId: stri
           aria-label={`Photos of ${title}`}
         >
           {images.map((img, i) => (
-            <div key={img.publicId} className="relative h-full w-full shrink-0 snap-center" aria-label={`Photo ${i + 1} of ${images.length}`}>
+            <button
+              type="button"
+              key={img.publicId}
+              onClick={() => setViewer(i)}
+              onPointerMove={(e) => {
+                if (e.pointerType !== "mouse") return;
+                const r = e.currentTarget.getBoundingClientRect();
+                e.currentTarget.style.setProperty("--zx", `${((e.clientX - r.left) / r.width) * 100}%`);
+                e.currentTarget.style.setProperty("--zy", `${((e.clientY - r.top) / r.height) * 100}%`);
+              }}
+              className="group/zoom relative h-full w-full shrink-0 cursor-zoom-in snap-center overflow-hidden outline-none focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset"
+              aria-label={`Open photo ${i + 1} of ${images.length} full screen`}
+            >
               <ListingImage
                 publicId={img.publicId}
                 alt={i === 0 ? title : `${title} — photo ${i + 1}`}
                 sizes="(min-width: 1024px) 640px, 100vw"
                 priority={i === 0}
-                className={cn("object-contain", sold && "opacity-70")}
+                className={cn(
+                  "object-contain [transform-origin:var(--zx,50%)_var(--zy,50%)] transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover/zoom:scale-[1.6]",
+                  sold && "opacity-70"
+                )}
               />
-            </div>
+            </button>
           ))}
         </div>
 
@@ -80,6 +97,18 @@ export function ImageGallery({ images, title, sold }: { images: { publicId: stri
           </>
         )}
       </div>
+
+      {viewer !== null && (
+        <ZoomViewer
+          images={images}
+          title={title}
+          start={viewer}
+          onClose={(i) => {
+            setViewer(null);
+            go(i);
+          }}
+        />
+      )}
 
       {images.length > 1 && (
         <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">

@@ -21,6 +21,7 @@ export function UserMenu({ user }: { user: HeaderUser }) {
       <DropdownMenuTrigger
         className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
         aria-label="Open account menu"
+        data-fly-target="account"
       >
         <UserAvatar name={user.name} image={user.image} className="size-9" />
       </DropdownMenuTrigger>

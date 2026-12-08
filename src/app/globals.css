@@ -186,8 +186,9 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  --shadow-card: 0 1px 2px rgb(18 22 19 / 0.05), 0 1px 1px rgb(18 22 19 / 0.03);
-  --shadow-raised: 0 4px 16px -4px rgb(18 22 19 / 0.08), 0 1px 3px rgb(18 22 19 / 0.05);
+  --shadow-card: 0 1px 2px rgb(18 22 19 / 0.04), 0 2px 6px -2px rgb(18 22 19 / 0.05);
+  --shadow-raised: 0 12px 32px -12px rgb(18 22 19 / 0.18), 0 4px 10px -4px rgb(18 22 19 / 0.07);
+  --shadow-float: 0 18px 40px -14px rgb(11 61 39 / 0.35), 0 6px 14px -6px rgb(18 22 19 / 0.12);
 }
 
 @layer base {
@@ -201,6 +202,8 @@
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "ss01", "cv11";
+    /* Our own pull-to-refresh replaces the browser's (which reloads the whole page). */
+    overscroll-behavior-y: contain;
   }
   h1,
   h2,
@@ -423,4 +426,110 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* =====================================================================
+ * Premium layer — shared interaction styles (transforms + opacity only).
+ * Every animation is off for prefers-reduced-motion.
+ * ===================================================================== */
+
+/* ---- Page transition: each route fades up gently (template.tsx) ---- */
+@keyframes cc-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Animated text reveal: words rise in one after another ---- */
+@keyframes cc-word-in {
+  from { opacity: 0; transform: translateY(0.45em) rotate(2deg); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+.cc-words > span { display: inline-block; white-space: pre; }
+
+/* ---- Liquid gradient + floating orbs behind the hero ---- */
+@keyframes cc-float-a { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(4%, -6%, 0) scale(1.08); } }
+@keyframes cc-float-b { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); } 50% { transform: translate3d(-6%, 4%, 0) scale(0.95); } }
+@keyframes cc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.cc-hero-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.cc-orb { position: absolute; border-radius: 999px; filter: blur(60px); opacity: 0.55; }
+.cc-orb-a { width: 46vmax; height: 46vmax; left: -14vmax; top: -18vmax; background: radial-gradient(circle, color-mix(in oklab, var(--primary) 30%, transparent), transparent 70%); }
+.cc-orb-b { width: 38vmax; height: 38vmax; right: -12vmax; top: 10%; background: radial-gradient(circle, color-mix(in oklab, #f2b84b 26%, transparent), transparent 70%); }
+.cc-grid-fade {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(to right, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black, transparent 75%);
+}
+
+/* ---- Product card: tilt (mouse), press (touch), swipe-to-save (touch) ---- */
+.cc-card { transform: perspective(900px) rotateX(var(--crx, 0deg)) rotateY(var(--cry, 0deg)) translate3d(var(--cdx, 0px), var(--cdy, 0px), 0) scale(var(--cs, 1)); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s, border-color 0.3s; }
+.cc-card[data-dragging="true"] { transition: none; }
+.cc-card-shine { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.16), transparent 55%); }
+.cc-card:hover .cc-card-shine { opacity: 1; }
+.cc-swipe-hint { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-start; padding-left: 1.25rem; pointer-events: none; opacity: var(--swipe, 0); background: linear-gradient(to right, color-mix(in oklab, var(--destructive) 28%, transparent), transparent 70%); }
+
+/* ---- Heart: burst ring + particles, flying heart, target bounce ---- */
+@keyframes cc-ring { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes cc-spark { from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-18px) scale(0.2); opacity: 0; } }
+@keyframes cc-bounce { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.35) rotate(-8deg); } 60% { transform: scale(0.9); } }
+.cc-burst { position: absolute; inset: 0; pointer-events: none; }
+.cc-burst::before { content: ""; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--destructive); animation: cc-ring 0.5s ease-out forwards; }
+.cc-burst i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 999px; background: var(--destructive); animation: cc-spark 0.55s ease-out forwards; }
+.cc-bounce { animation: cc-bounce 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+/* ---- Notification badge: one soft ping when the count changes ---- */
+@keyframes cc-ping { from { transform: scale(1); opacity: 0.6; } to { transform: scale(2.2); opacity: 0; } }
+.cc-ping::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: cc-ping 1s ease-out 2; }
+
+/* ---- Floating bottom navigation (phones) ---- */
+.cc-bottom-nav { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s; }
+.cc-bottom-nav[data-hidden="true"] { transform: translateY(130%); opacity: 0; }
+.cc-nav-pill { transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.2s; }
+
+/* ---- Pull to refresh indicator ---- */
+.cc-ptr { transform: translate3d(-50%, calc(var(--pull, 0px) - 48px), 0); opacity: min(1, calc(var(--pull-n, 0) * 1.4)); }
+.cc-ptr svg { transform: rotate(calc(var(--pull-n, 0) * 270deg)); }
+
+/* ---- Skeleton shimmer ---- */
+@keyframes cc-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.cc-shimmer {
+  background: linear-gradient(100deg, var(--muted) 30%, color-mix(in oklab, var(--muted) 55%, var(--card)) 50%, var(--muted) 70%);
+  background-size: 200% 100%;
+}
+
+/* ---- Checkout progress ---- */
+@keyframes cc-grow { from { transform: scaleX(0); } }
+.cc-progress-fill { transform-origin: left; }
+
+/* ---- Touch feedback for anything pressable ---- */
+.cc-press { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+.cc-press:active { transform: scale(0.96); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cc-page { animation: cc-page-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .cc-words > span { animation: cc-word-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--w) * 55ms + 80ms); }
+  .cc-orb-a { animation: cc-float-a 18s ease-in-out infinite; }
+  .cc-orb-b { animation: cc-float-b 22s ease-in-out infinite; }
+  .cc-bob { animation: cc-bob 4s ease-in-out infinite; }
+  .cc-shimmer { animation: cc-shimmer 1.4s linear infinite; }
+  .cc-progress-fill { animation: cc-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both 0.15s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-card { transform: none !important; }
+  .cc-burst, .cc-ping::after { display: none; }
+}
+
+/* ---- Staggered entrance for grids ---- */
+@keyframes cc-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@media (prefers-reduced-motion: no-preference) {
+  .cc-stagger { animation: cc-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+}
+
+/* ---- Photo viewer entrance ---- */
+@keyframes cc-viewer-in { from { opacity: 0; } }
+@keyframes cc-viewer-img { from { opacity: 0; transform: scale(0.94); } }
+@media (prefers-reduced-motion: no-preference) {
+  .cc-viewer { animation: cc-viewer-in 0.25s ease-out both; }
+  .cc-viewer-img { animation: cc-viewer-img 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 }

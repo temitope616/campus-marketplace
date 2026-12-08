@@ -1,3 +1,4 @@
+import { Celebrate } from "@/components/fx/celebrate";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bike, Handshake, Package } from "lucide-react";
@@ -36,6 +37,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
   return (
     <>
       <PageHeader title="Orders" description="Items bought and sold with secure payment." />
+      {params.paid && <Celebrate />}
       {params.paid && <FormAlert className="mb-4" state={{ status: "success", message: "Payment successful! The money is held safely. Confirm here once you receive the item." }} />}
 
       <nav className="mb-4 flex gap-1.5" aria-label="Order type">

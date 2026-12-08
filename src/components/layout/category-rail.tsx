@@ -10,9 +10,9 @@ export function CategoryRail() {
             <li key={slug} className="shrink-0">
               <Link
                 href={`/marketplace?category=${slug}`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 outline-none"
+                className="group cc-press inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:bg-brand-tint hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/30 outline-none"
               >
-                <Icon aria-hidden="true" className="size-3.5" />
+                <Icon aria-hidden="true" className="size-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
                 {name}
               </Link>
             </li>

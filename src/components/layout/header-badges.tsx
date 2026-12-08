@@ -50,7 +50,7 @@ function IconLink({ href, label, count, children }: { href: string; label: strin
       {count > 0 && (
         <span
           key={count}
-          className={cn("cc-badge-pop absolute top-1 right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-[0.625rem] font-bold text-white tabular")}
+          className={cn("cc-badge-pop cc-ping absolute top-1 right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-[0.625rem] font-bold text-white tabular")}
         >
           {count > 9 ? "9+" : count}
         </span>

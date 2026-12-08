@@ -1,5 +1,8 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { Suspense } from "react";
+import { BottomNav, BottomNavFallback } from "@/components/layout/bottom-nav";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,6 +18,10 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         {children}
       </main>
       <SiteFooter />
+      <Suspense fallback={<BottomNavFallback />}>
+        <BottomNav />
+      </Suspense>
+      <PullToRefresh />
     </>
   );
 }

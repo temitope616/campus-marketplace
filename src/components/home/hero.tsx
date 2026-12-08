@@ -5,6 +5,7 @@ import { Container } from "@/components/shared/container";
 import { SearchBar } from "@/components/layout/search-bar";
 import { TiltPanel } from "@/components/fx/tilt-panel";
 import { VenomButton } from "@/components/fx/venom-button";
+import { Magnetic, Words } from "@/components/fx/magnetic";
 import { defaultCategories, siteConfig } from "@/lib/site-config";
 
 const assurances = [
@@ -17,17 +18,27 @@ export function Hero() {
   const featured = defaultCategories.slice(0, 6);
 
   return (
-    <section className="border-b border-border">
-      <Container className="grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-20">
+    <section className="relative isolate overflow-hidden border-b border-border">
+      {/* Liquid gradient: two slow-drifting colour orbs over a faint grid. */}
+      <div aria-hidden="true" className="cc-hero-bg">
+        <span className="cc-orb cc-orb-a" />
+        <span className="cc-orb cc-orb-b" />
+        <span className="cc-grid-fade" />
+      </div>
+      <Container className="grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-24">
         <div className="cc-hero-in">
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-1 text-xs font-medium text-muted-foreground shadow-card backdrop-blur">
+            <span className="relative flex size-1.5" aria-hidden="true">
+              <span className="cc-ping relative size-1.5 rounded-full bg-primary" />
+            </span>
             Independent student marketplace for {siteConfig.university.shortName}
           </p>
 
-          <h1 className="mt-5 text-[2.25rem] leading-[1.08] font-semibold sm:text-5xl lg:text-[3.25rem]">
-            Buy and sell on campus.
-            <span className="block text-primary">Give useful things a second life.</span>
+          <h1 className="mt-5 text-[2.35rem] leading-[1.04] font-semibold tracking-[-0.03em] sm:text-5xl lg:text-[3.6rem]">
+            <Words text="Buy and sell on campus." />
+            <span className="block text-primary">
+              <Words text="Give useful things a second life." offset={5} />
+            </span>
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -39,13 +50,17 @@ export function Hero() {
           <SearchBar size="lg" className="mt-8 max-w-xl" />
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <VenomButton href="/marketplace">
-              Explore marketplace
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </VenomButton>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/sell">Start selling</Link>
-            </Button>
+            <Magnetic className="w-full sm:w-auto">
+              <VenomButton href="/marketplace" className="w-full sm:w-auto">
+                Explore marketplace
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </VenomButton>
+            </Magnetic>
+            <Magnetic className="w-full sm:w-auto">
+              <Button asChild size="lg" variant="outline" className="w-full bg-card/70 backdrop-blur sm:w-auto">
+                <Link href="/sell">Start selling</Link>
+              </Button>
+            </Magnetic>
           </div>
 
           <ul className="mt-8 flex flex-col gap-2.5 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-6">

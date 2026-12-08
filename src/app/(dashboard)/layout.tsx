@@ -1,6 +1,8 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { Suspense } from "react";
 import { DashboardNav, DashboardNavLinks } from "@/components/dashboard/dashboard-nav";
+import { BottomNav, BottomNavFallback } from "@/components/layout/bottom-nav";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 
 /**
  * Dashboard frame. It deliberately does NOT read the session here: each page
@@ -22,6 +24,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </main>
       </div>
+      <Suspense fallback={<BottomNavFallback />}>
+        <BottomNav />
+      </Suspense>
+      <PullToRefresh />
     </>
   );
 }

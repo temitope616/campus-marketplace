@@ -9,7 +9,7 @@ export function ListingGrid({ listings, className, priorityCount = 4 }: { listin
   return (
     <ul className={cn(gridClass, className)}>
       {listings.map((listing, i) => (
-        <li key={listing.id} className="flex">
+        <li key={listing.id} className="cc-stagger flex" style={{ "--i": i % 12 } as React.CSSProperties}>
           <div className="w-full">
             <ProductCard listing={listing} priority={i < priorityCount} />
           </div>
@@ -23,7 +23,7 @@ export function ListingGridSkeleton({ count = 8, className }: { count?: number; 
   return (
     <div className={cn(gridClass, className)} aria-busy="true" aria-label="Loading listings">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="overflow-hidden rounded-xl border border-border bg-card">
+        <div key={i} className="overflow-hidden rounded-2xl border border-border bg-card">
           <Skeleton className="aspect-[4/3] w-full rounded-none" />
           <div className="space-y-2 p-3.5">
             <Skeleton className="h-5 w-24" />

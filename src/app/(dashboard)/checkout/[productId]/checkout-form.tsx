@@ -45,8 +45,23 @@ export function CheckoutForm({
     });
   }
 
+  const step = shortBy > 0 ? 1 : 2; // 1 = top up needed, 2 = ready to pay
   return (
     <div className="space-y-5">
+      {/* Checkout progress: Choose → Pay → Confirm receipt (money released). */}
+      <ol aria-label="Checkout steps" className="grid grid-cols-3 gap-2 text-[0.6875rem] font-medium sm:text-xs">
+        {["Choose delivery", shortBy > 0 ? "Top up & pay" : "Pay securely", "Confirm you got it"].map((label, i) => (
+          <li key={label} className="space-y-1.5">
+            <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+              {i < step && <span className="cc-progress-fill block h-full rounded-full bg-primary" style={{ animationDelay: `${i * 0.25 + 0.15}s` }} />}
+            </span>
+            <span className={cn(i < step ? "text-foreground" : "text-muted-foreground")}>
+              {i + 1}. {label}
+            </span>
+          </li>
+        ))}
+      </ol>
+
       <section className="rounded-xl border border-border bg-card p-5 shadow-card">
         <p className="text-sm text-muted-foreground">You&apos;re buying</p>
         <p className="mt-1 font-semibold">{product.title}</p>
