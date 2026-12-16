@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { products, profiles, studentVerifications } from "@/db/schema";
+import { products, profiles, studentVerifications, transactions } from "@/db/schema";
 import { writeAudit, notify } from "@/lib/audit";
 import { deleteAsset } from "@/lib/cloudinary";
 import { guardAction } from "@/lib/session";
@@ -108,4 +108,39 @@ export async function reviewListingAction(input: { id: string; decision: "approv
   updateTag("listings");
   revalidatePath("/admin", "layout");
   return { ok: true, message: decision === "approve" ? "Listing approved and live." : "Listing rejected." };
+}
+
+/** Admin deletes any listing. Soft delete, so chats and order history still make sense. */
+export async function adminDeleteListingAction(input: { id: string; reason: string }): Promise<Result> {
+  const guard = await guardAction("admin");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = z.object({ id: z.uuid(), reason: z.string().trim().min(3, "Add a short reason.").max(500) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
+  const { id, reason } = parsed.data;
+
+  const [open] = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(eq(transactions.productId, id), inArray(transactions.status, ["paid", "disputed"])))
+    .limit(1);
+  if (open) return { ok: false, error: "This item has a paid order in progress. Resolve the order first (Orders & disputes)." };
+
+  const done = await db.transaction(async (tx) => {
+    const [p] = await tx
+      .update(products)
+      .set({ status: "removed", deletedAt: new Date(), rejectionReason: reason })
+      .where(and(eq(products.id, id), isNull(products.deletedAt)))
+      .returning({ sellerId: products.sellerId, title: products.title, status: products.status });
+    if (!p) return false;
+    await writeAudit(tx, guard.user, { action: "listing.delete", targetTable: "products", targetId: id, after: { status: "removed" }, reason });
+    if (p.sellerId !== guard.user.id) {
+      await notify(tx, p.sellerId, { type: "listing_removed", title: `"${p.title}" was removed`, body: reason, link: "/dashboard/listings" });
+    }
+    return true;
+  });
+  if (!done) return { ok: false, error: "Listing not found or already deleted." };
+
+  updateTag("listings");
+  revalidatePath("/admin/listings");
+  return { ok: true, message: "Listing deleted." };
 }

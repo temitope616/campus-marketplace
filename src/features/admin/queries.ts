@@ -113,3 +113,30 @@ export async function getSignups(limit = 1000) {
     faceUrl: canSign && signupSelfiePublicId ? privateDocumentUrl(signupSelfiePublicId, 30 * 60) : null,
   }));
 }
+
+/** All listings that are still on the site (any status except deleted), newest first, for admin management. */
+export async function getAllListingsForAdmin(search = "", limit = 60) {
+  const q = search.trim();
+  return db
+    .select({
+      id: products.id,
+      title: products.title,
+      price: products.price,
+      status: products.status,
+      createdAt: products.createdAt,
+      sellerName: user.name,
+      sellerEmail: user.email,
+      cover: sql<string | null>`(SELECT pi.public_id FROM product_images pi WHERE pi.product_id = "products"."id" ORDER BY pi.position LIMIT 1)`,
+    })
+    .from(products)
+    .innerJoin(user, eq(user.id, products.sellerId))
+    .where(
+      and(
+        isNull(products.deletedAt),
+        sql`"products"."status" <> 'removed'`,
+        q ? sql`("products"."title" ILIKE ${"%" + q + "%"} OR "user"."email" ILIKE ${"%" + q + "%"} OR "user"."name" ILIKE ${"%" + q + "%"})` : undefined
+      )
+    )
+    .orderBy(desc(products.createdAt))
+    .limit(limit);
+}
