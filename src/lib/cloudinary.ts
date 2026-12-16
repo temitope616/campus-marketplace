@@ -13,6 +13,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
+import { CLOUDINARY_CLOUD_NAME } from "./cloudinary-cloud";
 import { isCloudinaryConfigured, requireEnv } from "./env";
 
 export const UPLOAD_KINDS = {
@@ -27,7 +28,7 @@ const ALLOWED_FORMATS = ["jpg", "jpeg", "png", "webp"];
 
 function configure() {
   cloudinary.config({
-    cloud_name: requireEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME"),
+    cloud_name: CLOUDINARY_CLOUD_NAME,
     api_key: requireEnv("CLOUDINARY_API_KEY"),
     api_secret: requireEnv("CLOUDINARY_API_SECRET"),
     secure: true,
@@ -56,7 +57,7 @@ export function createSignedUpload(kind: UploadKind, userId: string): SignedUplo
   const signature = cl.utils.api_sign_request(params, requireEnv("CLOUDINARY_API_SECRET"));
 
   return {
-    uploadUrl: `https://api.cloudinary.com/v1_1/${requireEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME")}/image/upload`,
+    uploadUrl: `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
     fields: { ...params, signature, api_key: requireEnv("CLOUDINARY_API_KEY") },
     publicId,
     maxBytes: spec.maxBytes,

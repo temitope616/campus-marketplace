@@ -1,4 +1,5 @@
 import "server-only";
+import { CLOUDINARY_CLOUD_NAME } from "./cloudinary-cloud";
 
 /** Read a required server environment variable, with a helpful error if missing. */
 export function requireEnv(name: string): string {
@@ -24,7 +25,7 @@ export function isEmailConfigured(): boolean {
 
 export function isCloudinaryConfigured(): boolean {
   return Boolean(
-    process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME &&
+    CLOUDINARY_CLOUD_NAME &&
       process.env.CLOUDINARY_API_KEY &&
       process.env.CLOUDINARY_API_SECRET
   );
