@@ -1,8 +1,9 @@
-import { BadgeCheck, ExternalLink } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { TimeAgo } from "@/components/shared/time-ago";
 import { getPendingVerifications } from "@/features/admin/queries";
-import { documentTypeLabels } from "@/features/profile/schemas";
+import { verificationMethodLabel } from "@/features/profile/schemas";
+import { PrivatePhoto, WhatsAppLink } from "../private-photo";
 import { requireAdmin } from "@/lib/session";
 import { ReviewActions } from "../review-actions";
 
@@ -16,7 +17,7 @@ export default async function VerificationsPage() {
     <>
       <h1 className="text-2xl font-semibold">Student verifications</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Check the name and matric number on the document match what the student entered. Documents are deleted after your decision.
+        Check the name and matric number match what the student entered. For Method 1, compare the face on the ID card with the selfie and the face photo from sign-up. Documents are deleted after your decision.
       </p>
 
       {requests.length === 0 ? (
@@ -25,19 +26,11 @@ export default async function VerificationsPage() {
         <ul className="mt-6 space-y-4">
           {requests.map((r) => (
             <li key={r.id} className="grid gap-4 rounded-xl border border-border bg-card p-4 shadow-card sm:grid-cols-[220px_minmax(0,1fr)] sm:p-5">
-              {r.documentUrl ? (
-                <a href={r.documentUrl} target="_blank" rel="noopener noreferrer" className="group relative block aspect-[4/3] overflow-hidden rounded-lg border border-border bg-muted">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- signed, expiring private URL */}
-                  <img src={r.documentUrl} alt={`${documentTypeLabels[r.documentType]} for ${r.userName}`} className="size-full object-cover" />
-                  <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-foreground/80 px-1.5 py-0.5 text-xs text-background">
-                    Open <ExternalLink className="size-3" />
-                  </span>
-                </a>
-              ) : (
-                <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
-                  Document preview needs Cloudinary keys
-                </div>
-              )}
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-1">
+                <PrivatePhoto url={r.documentUrl} label={r.documentType === "id_card" ? "ID card front" : "Document"} />
+                {r.documentType === "id_card" && <PrivatePhoto url={r.selfieUrl} label="Selfie" />}
+                <PrivatePhoto url={r.signupSelfieUrl} label="Face at sign-up" />
+              </div>
               <div className="flex min-w-0 flex-col">
                 <p className="font-semibold">{r.userName}</p>
                 <p className="truncate text-sm text-muted-foreground">{r.userEmail}</p>
@@ -47,8 +40,12 @@ export default async function VerificationsPage() {
                     <dd className="font-mono font-medium">{r.matricNumber}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Document</dt>
-                    <dd className="font-medium">{documentTypeLabels[r.documentType]}</dd>
+                    <dt className="text-xs text-muted-foreground">Method</dt>
+                    <dd className="font-medium">{verificationMethodLabel(r.documentType)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">WhatsApp</dt>
+                    <dd className="font-medium">{r.whatsappNumber ? <WhatsAppLink number={r.whatsappNumber} /> : "—"}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Department</dt>

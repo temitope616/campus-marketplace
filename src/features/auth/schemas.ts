@@ -43,8 +43,6 @@ export const optionalNigerianPhone = z
     return "+234" + v.replace(/^(?:\+?234|0)/, "");
   });
 
-const optionalPhone = optionalNigerianPhone;
-
 const fullName = z
   .string()
   .trim()
@@ -58,11 +56,18 @@ export const registerSchema = z.object({
   name: fullName,
   email,
   password: passwordRule,
-  phone: optionalPhone,
+  whatsapp: z
+    .string("Enter your WhatsApp number")
+    .trim()
+    .min(1, "Enter your WhatsApp number")
+    .pipe(nigerianPhone),
   studentStatus: z.enum(studentStatuses, "Choose your student status"),
   department: z.string().trim().max(100, "Department name is too long").optional().default(""),
   acceptTerms: z.literal("on", "You must accept the terms to continue"),
 });
+
+/** Sign-up face photo: compressed in the browser to a small JPEG. */
+export const SELFIE_MAX_BYTES = 700 * 1024;
 
 export const loginSchema = z.object({
   email,

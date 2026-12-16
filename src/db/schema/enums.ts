@@ -19,6 +19,8 @@ export const verificationDocumentType = pgEnum("verification_document_type", [
   "id_card",
   "course_form",
   "fees_receipt",
+  "exam_form",
+  "portal_screenshot",
 ]);
 
 export const productCondition = pgEnum("product_condition", [

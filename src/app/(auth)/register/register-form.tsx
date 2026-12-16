@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { registerAction } from "@/features/auth/actions";
 import { initialFormState } from "@/lib/form-state";
+import { FaceCapture, type CapturedPhoto } from "@/components/forms/face-capture";
 import {
   FormAlert,
   NativeSelect,
@@ -20,14 +21,30 @@ const statusOptions = [
 
 export function RegisterForm() {
   const [state, formAction] = useActionState(registerAction, initialFormState);
+  const [selfie, setSelfie] = useState<CapturedPhoto | null>(null);
+  const [selfieMissing, setSelfieMissing] = useState(false);
   const v = state.values ?? {};
   const e = state.fieldErrors ?? {};
 
   return (
-    <form action={formAction} className="mt-8 space-y-5" noValidate>
+    <form
+      onSubmit={(event) => {
+        // Stop here (without clearing what they typed) if the face photo is missing.
+        if (!selfie) {
+          event.preventDefault();
+          setSelfieMissing(true);
+        }
+      }}
+      action={(formData) => {
+        if (selfie) formData.set("selfie", selfie.blob, "selfie.jpg");
+        formAction(formData);
+      }}
+      className="mt-8 space-y-5"
+      noValidate
+    >
       <FormAlert state={state} />
 
-      <TextField label="Full name" name="name" autoComplete="name" required defaultValue={v.name} error={e.name} />
+      <TextField label="Full name" name="name" autoComplete="name" required defaultValue={v.name} error={e.name} hint="As it appears on your LASU ID card or course form." />
       <TextField
         label="Email address"
         name="email"
@@ -49,23 +66,24 @@ export function RegisterForm() {
       />
 
       <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          label="WhatsApp number"
+          name="whatsapp"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          required
+          placeholder="0803 123 4567"
+          defaultValue={v.whatsapp}
+          error={e.whatsapp}
+          hint="Private. Only admins use it to reach you about verification."
+        />
         <NativeSelect
           label="Student status"
           name="studentStatus"
           options={statusOptions}
           defaultValue={v.studentStatus ?? "undergraduate"}
           error={e.studentStatus}
-        />
-        <TextField
-          label="Phone number"
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          optional
-          placeholder="0803 123 4567"
-          defaultValue={v.phone}
-          error={e.phone}
         />
       </div>
 
@@ -78,9 +96,19 @@ export function RegisterForm() {
         error={e.department}
       />
 
+      <FaceCapture
+        value={selfie}
+        onChange={(photo) => {
+          setSelfie(photo);
+          if (photo) setSelfieMissing(false);
+        }}
+        label="Face verification"
+        error={selfieMissing && !selfie ? "Take a photo of your face to continue." : e.selfie?.[0]}
+      />
+
       <div className="rounded-lg bg-muted/70 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
-        University: <span className="font-medium text-foreground">Lagos State University (LASU)</span>. You&apos;ll
-        confirm you&apos;re a student with your matric number before you can sell.
+        University: <span className="font-medium text-foreground">Lagos State University (LASU)</span>. Our team compares
+        your face photo with your student ID or school documents before you can sell.
       </div>
 
       <div className="space-y-1.5">

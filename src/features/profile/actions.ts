@@ -87,8 +87,10 @@ export async function submitVerificationAction(_prev: FormState, formData: FormD
     .from(profiles)
     .where(and(eq(profiles.matricNumber, data.matricNumber), ne(profiles.userId, user.id)))
     .limit(1);
+  const selfieId = data.documentType === "id_card" ? data.selfiePublicId : "";
   if (taken) {
     await deleteAsset("verification", data.documentPublicId);
+    if (selfieId) await deleteAsset("verification", selfieId);
     return formError(
       "This matric number is already linked to another CampusCycle account. If it's yours, contact support.",
       values
@@ -99,6 +101,10 @@ export async function submitVerificationAction(_prev: FormState, formData: FormD
   if (!asset) {
     return formError("We couldn't read that upload. Use a clear JPG, PNG or WebP photo under 5 MB.", values);
   }
+  const selfie = selfieId ? await verifyUploadedAsset("verification", user.id, selfieId) : null;
+  if (selfieId && !selfie) {
+    return formError("We couldn't read your selfie. Please take it again.", values);
+  }
 
   try {
     await db.transaction(async (tx) => {
@@ -107,6 +113,7 @@ export async function submitVerificationAction(_prev: FormState, formData: FormD
         matricNumber: data.matricNumber,
         documentType: data.documentType,
         documentPublicId: asset.publicId,
+        selfiePublicId: selfie?.publicId ?? null,
       });
       await tx.update(profiles).set({ verificationStatus: "pending" }).where(eq(profiles.userId, user.id));
     });
@@ -114,6 +121,7 @@ export async function submitVerificationAction(_prev: FormState, formData: FormD
     // Unique index: only one pending request per student.
     console.error("Verification submit failed:", error);
     await deleteAsset("verification", asset.publicId);
+    if (selfie) await deleteAsset("verification", selfie.publicId);
     return formError("You already have a verification request under review.", values);
   }
 

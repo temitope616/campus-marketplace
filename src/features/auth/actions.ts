@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { deleteAsset, isCloudinaryConfigured, uploadPrivateImage } from "@/lib/cloudinary";
 import { getSiteUrl } from "@/lib/env";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { guardAction } from "@/lib/session";
@@ -24,18 +25,38 @@ import {
   registerSchema,
   resetPasswordSchema,
   safeNextPath,
+  SELFIE_MAX_BYTES,
 } from "./schemas";
 
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 
 export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
+  const selfie = formData.get("selfie");
+  formData.delete("selfie");
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fromZodError(parsed.error, values);
   const data = parsed.data;
 
+  // Face photo for verification (required).
+  if (!(selfie instanceof File) || selfie.size === 0) {
+    return { ...formError("Take a clear photo of your face to continue.", values), fieldErrors: { selfie: ["Take a photo of your face"] } };
+  }
+  const bytes = Buffer.from(await selfie.arrayBuffer());
+  const isImage =
+    (bytes[0] === 0xff && bytes[1] === 0xd8) || // JPEG
+    (bytes[0] === 0x89 && bytes[1] === 0x50) || // PNG
+    bytes.subarray(8, 12).toString("ascii") === "WEBP";
+  if (selfie.size > SELFIE_MAX_BYTES || !isImage) {
+    return formError("That face photo couldn't be used. Please take it again.", values);
+  }
+  if (!isCloudinaryConfigured()) return formError("Photo uploads aren't set up yet. Please try again later.", values);
+
   const ip = await getClientIp();
   if (!(await consumeRateLimit(`register:${ip}`, 5, 60 * 60))) return formError(TOO_MANY, values);
+
+  const selfiePublicId = await uploadPrivateImage(bytes, "signup");
+  if (!selfiePublicId) return formError("We couldn't save your face photo. Check your connection and try again.", values);
 
   try {
     const result = await auth.api.signUpEmail({
@@ -54,10 +75,13 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
       .set({
         studentStatus: data.studentStatus,
         department: data.department || null,
-        phone: data.phone,
+        phone: data.whatsapp,
+        whatsappNumber: data.whatsapp,
+        signupSelfiePublicId: selfiePublicId,
       })
       .where(eq(profiles.userId, result.user.id));
   } catch (error) {
+    await deleteAsset("verification", selfiePublicId);
     return formError(authErrorMessage(error), values);
   }
 

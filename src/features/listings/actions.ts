@@ -60,8 +60,9 @@ export async function createListingAction(_prev: FormState, formData: FormData):
   if (!parsed.success) return fromZodError(parsed.error, values);
   const data = parsed.data;
 
-  if (!(await consumeRateLimit(`listing-create:${user.id}`, 15, 24 * 60 * 60))) {
-    return formError("You've created a lot of listings today. Please try again tomorrow.", values);
+  // Verified students can list unlimited items. This only stops bots (60+ new listings in one hour).
+  if (!(await consumeRateLimit(`listing-create:${user.id}`, 60, 60 * 60))) {
+    return formError("You're creating listings very fast. Please wait a few minutes and try again.", values);
   }
 
   const checked = await validateReferences(user.id, data);

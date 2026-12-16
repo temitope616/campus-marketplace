@@ -100,6 +100,27 @@ export async function verifyUploadedAsset(kind: UploadKind, userId: string, publ
   };
 }
 
+/**
+ * Server-side upload of a small PRIVATE image (used for the sign-up face photo,
+ * where the user has no session yet). Returns the public_id, or null on failure.
+ */
+export async function uploadPrivateImage(bytes: Buffer, folder: string): Promise<string | null> {
+  const cl = configure();
+  try {
+    const result = await cl.uploader.upload(`data:image/jpeg;base64,${bytes.toString("base64")}`, {
+      public_id: `${UPLOAD_KINDS.verification.folder}/${folder}/${randomUUID()}`,
+      type: "authenticated",
+      resource_type: "image",
+      allowed_formats: ALLOWED_FORMATS,
+      overwrite: false,
+    });
+    return result.public_id;
+  } catch (error) {
+    console.error("Cloudinary private upload failed:", error);
+    return null;
+  }
+}
+
 export async function deleteAsset(kind: UploadKind, publicId: string): Promise<void> {
   try {
     await configure().uploader.destroy(publicId, { type: UPLOAD_KINDS[kind].type, invalidate: true });

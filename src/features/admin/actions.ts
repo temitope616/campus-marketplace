@@ -65,6 +65,7 @@ export async function reviewVerificationAction(input: { id: string; decision: "a
 
   // Privacy: the ID photo is only needed for the review, so it is deleted afterwards.
   await deleteAsset("verification", request.documentPublicId);
+  if (request.selfiePublicId) await deleteAsset("verification", request.selfiePublicId);
   updateTag("listings"); // seller badge appears on their listings
   revalidatePath("/admin", "layout");
   return { ok: true, message: decision === "approve" ? "Student verified." : "Request rejected." };

@@ -19,13 +19,22 @@ export const profileSchema = z
     message: "Add a phone number to allow WhatsApp contact",
   });
 
-export const documentTypes = ["id_card", "course_form", "fees_receipt"] as const;
+export const documentTypes = ["id_card", "course_form", "exam_form", "fees_receipt", "portal_screenshot"] as const;
+export type DocumentType = (typeof documentTypes)[number];
 
-export const documentTypeLabels: Record<(typeof documentTypes)[number], string> = {
-  id_card: "LASU student ID card",
+export const documentTypeLabels: Record<DocumentType, string> = {
+  id_card: "Student ID card + selfie",
   course_form: "Course registration form",
-  fees_receipt: "School fees receipt",
+  exam_form: "Exam form / exam docket",
+  fees_receipt: "School fees payment page / receipt",
+  portal_screenshot: "LASU portal profile screenshot",
 };
+
+/** Method 2 options: one school document showing name and matric number. */
+export const schoolDocumentTypes = ["course_form", "exam_form", "fees_receipt", "portal_screenshot"] as const;
+
+export const verificationMethodLabel = (type: DocumentType) =>
+  type === "id_card" ? "Method 1 · ID card + selfie" : `Method 2 · ${documentTypeLabels[type]}`;
 
 export const verificationSchema = z.object({
   matricNumber: z
@@ -37,4 +46,8 @@ export const verificationSchema = z.object({
     .regex(/^[A-Z0-9/-]+$/, "Use only letters, numbers, / and -"),
   documentType: z.enum(documentTypes, "Choose the document you're uploading"),
   documentPublicId: z.string().min(1, "Upload a photo of your document"),
+  selfiePublicId: z.string().optional().default(""),
+}).refine((d) => d.documentType !== "id_card" || d.selfiePublicId, {
+  path: ["selfiePublicId"],
+  message: "Take a selfie so we can compare it with your ID card",
 });

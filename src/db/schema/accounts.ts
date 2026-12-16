@@ -65,6 +65,10 @@ export const profiles = pgTable(
     phone: text(),
     /** Seller allows WhatsApp contact on listings where they enable it. */
     whatsappEnabled: boolean().notNull().default(false),
+    /** WhatsApp number given at sign-up (private; shown to admins only). */
+    whatsappNumber: text(),
+    /** Face photo taken at sign-up. PRIVATE Cloudinary upload, viewed by admins via signed URL. */
+    signupSelfiePublicId: text(),
     /** Set only when an admin approves a verification request. */
     matricNumber: text().unique(),
     verificationStatus: verificationStatus().notNull().default("unverified"),
@@ -97,6 +101,8 @@ export const studentVerifications = pgTable(
     documentType: verificationDocumentType().notNull(),
     /** Cloudinary public_id of a PRIVATE (authenticated) upload. Viewed via signed URL only. */
     documentPublicId: text().notNull(),
+    /** ID card method only: a selfie the admin compares with the face on the card. PRIVATE upload. */
+    selfiePublicId: text(),
     status: verificationRequestStatus().notNull().default("pending"),
     reviewNote: text(),
     reviewedBy: text().references(() => user.id, { onDelete: "set null" }),
