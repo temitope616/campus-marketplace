@@ -209,6 +209,7 @@ All amounts are stored as whole **kobo** (integers) to avoid rounding errors. Ev
 1. The user enters an amount → `payments` row (pending) for **exactly that amount** → Paystack checkout shows the same amount.
 2. Paystack redirects back **and** calls the webhook `/api/paystack/webhook` (signature verified with HMAC-SHA512).
 3. `fulfilDeposit()` re-verifies the transaction with Paystack, checks the amount, locks the row and credits the wallet **exactly once** (whichever of the two arrives first) with amount − Paystack's real `fees`. That credit is saved in `payments.wallet_credit_kobo`.
+4. **Safety net**: each time the wallet page opens, `reconcilePendingDeposits()` asks Paystack about the user's pending top-ups from the last 7 days and credits any that succeeded, so a missed webhook or redirect can never leave money uncredited. The Paystack return link uses the address the user paid from, not an env variable.
 
 **Purchase (escrow)**
 1. Checkout locks the listing row (`SELECT … FOR UPDATE`) so two buyers can't buy the same item.
@@ -451,12 +452,14 @@ To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --nam
 | "Turn on notifications" does nothing in a private/incognito window | Browsers don't support push in private mode; use a normal window |
 | Can't delete a user | They have a wallet balance, an open order or a pending withdrawal; settle it or ban instead |
 | "Delivery Status Notification (Failure)" emails in the admin Gmail | An email was sent to an address that doesn't exist. Test addresses (`@example.com`, `.test`, `.invalid`) are now skipped automatically by `sendEmail()` in `src/lib/email.ts`. |
+| Top-up successful on Paystack but wallet balance unchanged | Webhook missing/wrong in Paystack settings, or the return link went to the wrong site. Opening the Wallet page now re-checks pending top-ups with Paystack and credits them. |
 | Build error about `new Date()` in a component | Cache Components rule: move it into a `"use cache"` function or behind Suspense |
 
 ## 19. Change history
 
 | Date | Change |
 |---|---|
+| Dec 2026 | Wallet page credits any successful top-up the webhook missed; Paystack return link follows the real site address. |
 | Dec 2026 | Wallet and Orders added to the header and phone menus. Top-ups charge exactly the typed amount, with Paystack's real fee deducted; no fee figures shown in advance. |
 | Dec 2026 | Ojo campus only; address required at sign-up and editable in Settings; buyer chooses delivery or meetup on every listing with the saved address pre-filled; deposits and withdrawals charge only Paystack's fee; listing approval always required; verification reduced to ID card + live photo; redesigned admin verification workspace; full user details and delete in admin; phone/laptop push notifications (incl. chat replies and admin alerts); home-screen install (manifest + icons). |
 | Dec 2026 | Admin can delete any listing; sample listings; Cloudinary cloud-name fallback. |

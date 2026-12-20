@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -26,6 +27,15 @@ import { InsufficientFundsError, moveMoney } from "./ledger";
 import { fulfilDeposit, sendWithdrawal } from "./service";
 
 type Fail = { ok: false; error: string };
+
+/** The origin of the current request (https://campus-marketplace-livid.vercel.app), else the configured site URL. */
+async function requestOrigin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host) return getSiteUrl();
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
 const NOT_CONFIGURED = "Payments aren't set up yet (Paystack keys missing).";
 
 export async function startDepositAction(amountNaira: number): Promise<{ ok: true; url: string } | Fail> {
@@ -56,7 +66,8 @@ export async function startDepositAction(amountNaira: number): Promise<{ ok: tru
       email: guard.user.email,
       amountKobo: chargeKobo,
       reference,
-      callbackUrl: `${getSiteUrl()}/dashboard/wallet?reference=${reference}`,
+      // Send the payer back to the site they actually paid from (works even if the site-URL env var is missing).
+      callbackUrl: `${await requestOrigin()}/dashboard/wallet?reference=${reference}`,
       metadata: { purpose: "wallet_deposit", userId: guard.user.id },
     });
     return { ok: true, url: init.authorization_url };

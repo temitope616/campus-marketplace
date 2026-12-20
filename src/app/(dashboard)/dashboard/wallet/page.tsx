@@ -4,6 +4,7 @@ import { PageHeader, SectionCard } from "@/components/dashboard/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { TimeAgo } from "@/components/shared/time-ago";
 import { getWalletOverview } from "@/features/wallet/queries";
+import { reconcilePendingDeposits } from "@/features/wallet/service";
 import { readSettings } from "@/features/settings/queries";
 import { formatKobo } from "@/lib/money";
 import { isPaystackConfigured } from "@/lib/paystack";
@@ -17,6 +18,8 @@ const withdrawalLabels = { pending: "Awaiting approval", processing: "Sending", 
 
 export default async function WalletPage({ searchParams }: PageProps<"/dashboard/wallet">) {
   const user = await requireUser("/dashboard/wallet");
+  // Credit any successful top-up whose webhook/redirect was missed, before showing the balance.
+  if (isPaystackConfigured()) await reconcilePendingDeposits(user.id);
   const [params, wallet, settings] = await Promise.all([searchParams, getWalletOverview(user.id), readSettings()]);
   const reference = typeof params.reference === "string" ? params.reference : null;
   const configured = isPaystackConfigured();

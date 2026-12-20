@@ -97,3 +97,32 @@ export async function settleWithdrawal(reference: string, outcome: "success" | "
     }
   });
 }
+
+/**
+ * Safety net for top-ups: if the Paystack webhook or the redirect back was missed, ask Paystack
+ * about this user's recent pending deposits and credit any that succeeded. Called when the wallet
+ * page opens. Safe to repeat: fulfilDeposit credits each payment once.
+ */
+export async function reconcilePendingDeposits(userId: string): Promise<number> {
+  const pending = await db
+    .select({ reference: payments.reference })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.userId, userId),
+        eq(payments.purpose, "wallet_deposit"),
+        eq(payments.status, "pending"),
+        sql`${payments.createdAt} > now() - interval '7 days'`
+      )
+    )
+    .limit(5);
+  let credited = 0;
+  for (const p of pending) {
+    try {
+      if ((await fulfilDeposit(p.reference)) === "credited") credited++;
+    } catch (error) {
+      console.error("reconcile deposit", p.reference, error);
+    }
+  }
+  return credited;
+}
