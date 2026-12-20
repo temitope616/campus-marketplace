@@ -2,17 +2,18 @@
 
 > Give useful things a second life.
 
-CampusCycle is a marketplace for Lagos State University (LASU) students to buy and sell new and fairly used items — laptops, phones, textbooks, hostel appliances and more — safely within the campus community.
+CampusCycle is a marketplace for Lagos State University (LASU) **Ojo campus** students to buy and sell new and fairly used items — laptops, phones, textbooks, hostel appliances and more — safely within the campus community.
 
 **Status:** Core marketplace complete: accounts & student verification, listings, search, chat & offers, notifications, escrow wallet payments, admin dashboard. Next: deployment and testing. See [docs/03-development-roadmap.md](docs/03-development-roadmap.md).
 
 ## Documentation
+- **[Software documentation](docs/04-software-documentation.md)**: the complete reference (rules, journeys, admin, notifications, money, code, database, security, config, deploy, troubleshooting)
 - [Product requirements](docs/01-product-requirements.md)
 - [System architecture](docs/02-system-architecture.md) — diagrams, ER plan, roles, pages, security model
 - [Development roadmap and costs](docs/03-development-roadmap.md) — everything runs on free tiers
 
 ## Tech stack
-Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Neon PostgreSQL · Drizzle ORM · Better Auth · Cloudinary · Paystack · Vercel — all on free tiers.
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Neon PostgreSQL · Drizzle ORM · Better Auth · Cloudinary · Paystack · Web Push · Vercel — all on free tiers.
 
 ## Getting started
 

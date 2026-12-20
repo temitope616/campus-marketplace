@@ -1,0 +1,462 @@
+# CampusCycle — Software Documentation
+
+> The complete reference for how CampusCycle works: what it does, the rules it enforces, how every part is built, and how to run, deploy and maintain it.
+> Live site: https://campus-marketplace-livid.vercel.app
+
+---
+
+## Contents
+
+1. [What CampusCycle is](#1-what-campuscycle-is)
+2. [Business rules](#2-business-rules)
+3. [User journeys](#3-user-journeys)
+4. [Admin dashboard](#4-admin-dashboard)
+5. [Notifications (in-app, email and phone push)](#5-notifications)
+6. [Money: wallet, escrow and fees](#6-money-wallet-escrow-and-fees)
+7. [Technology stack](#7-technology-stack)
+8. [Architecture](#8-architecture)
+9. [Code organisation](#9-code-organisation)
+10. [Database](#10-database)
+11. [Security and privacy](#11-security-and-privacy)
+12. [Configuration (environment variables)](#12-configuration-environment-variables)
+13. [Running locally](#13-running-locally)
+14. [Deploying](#14-deploying)
+15. [Database migrations](#15-database-migrations)
+16. [Testing](#16-testing)
+17. [Maintenance tasks](#17-maintenance-tasks)
+18. [Troubleshooting](#18-troubleshooting)
+19. [Change history](#19-change-history)
+
+---
+
+## 1. What CampusCycle is
+
+CampusCycle is an independent online marketplace where **students of Lagos State University (LASU), Ojo campus** buy and sell new and fairly used items: laptops, phones, textbooks, hostel appliances, fashion and more. It is not run by or affiliated with the university.
+
+What makes it safer than buying in WhatsApp groups:
+
+| Problem | How CampusCycle solves it |
+|---|---|
+| Fake sellers | Only students verified by an admin (LASU ID card + live photo) can sell. |
+| Scam listings | Every listing must have a photo and is approved by an admin before buyers see it. |
+| Paying and not receiving | Escrow: the buyer's money is held and only released to the seller when the buyer confirms receipt. |
+| Hard to get the item | The buyer chooses: meet on Ojo campus, or Chowdeck delivery to their saved address. |
+| Missing messages | In-app chat plus phone push notifications, even when the site is closed. |
+
+**Roles**
+
+| Role | Can do |
+|---|---|
+| Visitor | Browse and search listings, read pages. |
+| User (signed up) | Everything above + chat, make offers, save favourites, top up wallet, buy, request verification. |
+| Verified student | Everything above + list items for sale (unlimited). |
+| Admin | Review verifications and listings, manage users (suspend, ban, **delete**), resolve reports and disputes, approve withdrawals. |
+| Super admin | Everything above + change fees and platform settings. |
+
+---
+
+## 2. Business rules
+
+These rules are enforced **on the server**, so they can't be skipped by editing the page in the browser.
+
+### 2.1 Ojo campus only
+- The marketplace serves **LASU Ojo campus only**. Other campuses (Epe, Ikeja/LASUCOM) are switched off.
+- Meet-up locations are limited to spots on or around Ojo campus: Main gate, Faculty area, Library area, off-campus hostels in Iba and Ojo, and "Other spot around Ojo campus". Admins can rename or add spots (`campus_locations` table).
+- Site text, page titles and emails say "LASU Ojo campus".
+
+### 2.2 Sign-up requires full details
+Every new account must give:
+
+| Field | Rule | Why |
+|---|---|---|
+| Full name | Letters only, 2–80 characters | Must match the ID card |
+| Email | Valid, confirmed by email link | Account recovery, receipts |
+| Password | 8+ characters with a letter and a number | Security |
+| WhatsApp number | Valid Nigerian number | Admin can contact the student |
+| **Address** | 10–300 characters (hostel/street, room, landmark) | Chowdeck deliveries go here automatically |
+| Face photo | Taken with the camera at sign-up (stored privately) | Admin compares it with the ID card later |
+| Student status, department | Status required, department optional | Profile |
+
+Users who signed up before the address rule see an **"Add your address"** reminder on their dashboard until they add one. Anyone can change their address at any time in **Settings → Delivery address**.
+
+### 2.3 Verification: one method only
+To sell, a student must be verified. There is **one** way to verify:
+1. Enter the matric number.
+2. Upload a photo of the **front of the LASU ID card**.
+3. Take a **live photo** with the camera. On a phone this opens the front camera; on a laptop it opens the webcam. Uploading a saved picture is not allowed for this step.
+
+An admin then compares the ID card, the live photo and the face taken at sign-up, and approves or rejects. After the decision, the ID card and live photo are **deleted** for privacy. A matric number can belong to only one verified account.
+
+### 2.4 Listings
+- **At least one photo is required.** The server rejects a listing without one (`listingSchema.images.min(1)`). Up to the admin-set maximum (default 6).
+- **Every listing must be approved by an admin** before buyers can see it. This is always on and can't be switched off. A new listing goes to `pending`. Editing the title, description or photos of a live listing sends it back to `pending` for another check.
+- Verified students can list **unlimited** items. A bot guard only blocks more than 60 new listings in an hour.
+- Admins can delete any listing (with a reason the seller sees), unless it has a paid or disputed order.
+
+### 2.5 Delivery is the buyer's choice
+- Every listing supports both options. The **buyer** chooses at checkout:
+  - **Meet on Ojo campus**: free; agree a public spot in chat.
+  - **Chowdeck delivery**: the rider brings the item to the buyer's **saved address** (pre-filled automatically and editable for that order). The rider's phone number is pre-filled from the buyer's WhatsApp number.
+- If the buyer chooses delivery and has not typed an address, the server uses the address saved on their profile.
+- The seller books the rider. The delivery fee is paid back to the seller when the buyer confirms receipt.
+
+### 2.6 Fees: deposits and withdrawals carry only Paystack's fee
+| Money movement | Fee | Who pays |
+|---|---|---|
+| Wallet top-up (deposit) | **Only Paystack's card/bank fee**: 1.5% + ₦100, with the ₦100 waived under ₦2,500 and the fee capped at ₦2,000. CampusCycle adds nothing. | The person topping up. It's shown before paying, so the wallet receives the full amount. |
+| Withdrawal to bank | **Only Paystack's transfer fee**: ₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above. CampusCycle adds nothing. | Taken from the withdrawal; the bank receives amount − fee. Shown before confirming. |
+| Buying | No buyer service fee. Item price (+ delivery if chosen). | Buyer |
+| Selling | CampusCycle commission (admin-set, currently 5%), taken when the sale completes. | Seller |
+| Featured listing | Optional paid boost from the wallet. | Seller |
+
+The fee formulas live in one file, [src/lib/fees.ts](../src/lib/fees.ts) (`depositProcessingFee`, `withdrawalTransferFee`, `computeOrderFees`), and the public wording lives in [src/lib/policy.ts](../src/lib/policy.ts). Check Paystack's current pricing on paystack.com before going live.
+
+---
+
+## 3. User journeys
+
+### 3.1 Buyer
+1. **Sign up** at `/register` (all fields in §2.2) → confirm email via the link.
+2. **Turn on phone notifications** (dashboard banner or Settings).
+3. **Browse** `/marketplace`: search, filter by category, condition and price, sort.
+4. Open a listing → **Message the seller** or **Make an offer**.
+5. **Top up the wallet** at `/dashboard/wallet` with Paystack (card, bank, USSD or transfer).
+6. **Checkout** `/checkout/[id]`: choose **meetup or delivery**, review the summary, and pay from the wallet. The money is now held in escrow.
+7. Receive the item → **Orders → "I received it"**. The money is released to the seller. If there's a problem, **report it**: the money stays on hold while an admin decides. With no response, the money is released automatically after the admin-set number of days (default 7).
+
+### 3.2 Seller
+1. Sign up → **Profile → Student verification**: matric number + ID card + live photo.
+2. Wait for admin approval. You get a notification and push alert.
+3. **Sell** at `/sell`: photos (required), title, description, price, condition, category, meet-up spot, contact preference → Submit. It waits for admin approval.
+4. Once approved it's live. Chat with buyers and accept or decline offers.
+5. When paid, arrange the meetup or book a Chowdeck rider to the buyer's address (shown in the order).
+6. After the buyer confirms, the money (minus commission, plus delivery fee if any) lands in the wallet → **Withdraw** to a bank account (Paystack transfer fee only).
+
+### 3.3 Account settings (`/dashboard/settings`)
+- Delivery address (edit any time)
+- Phone notifications on/off for this device
+- Email notification preference
+- Change password
+- Request account deletion
+
+---
+
+## 4. Admin dashboard
+
+Open `/admin` (admins only). Sections:
+
+| Page | Purpose |
+|---|---|
+| **Overview** | Counts: users, verified students, pending verifications and listings, open reports. |
+| **Sign-ups** | Every new account grouped by day (Lagos time), each with face photo, email, WhatsApp, **address**, department, verification method/status, and a **Delete** button. |
+| **Verifications** | The review workspace (details below). |
+| **Listing reviews** | Approve or reject pending listings; search all listings and delete any. |
+| **Orders & disputes** | Escrow orders; release or refund disputed ones. |
+| **Withdrawals** | Approve or reject withdrawal requests (if approval is on). |
+| **Revenue** | Commission, delivery earnings, featured sales, money held in escrow and wallets. |
+| **Users** | Every user with full details (face, email, WhatsApp, address, department, matric, listings, wallet). Search by name, email, WhatsApp or matric. **Suspend, ban, reactivate or delete.** |
+| **Reports** | Reports on listings and users. |
+| **Settings & fees** | Commission, delivery fees, auto-release days, withdrawal rules, max photos, contact details. Super admin only. |
+| **Audit log** | Permanent record of every admin action. It can't be edited or deleted; a database trigger blocks that. |
+
+### 4.1 Verification workspace (`/admin/verifications`)
+Built to process many requests quickly:
+- **Stat cards**: waiting, approved today, rejected today, total verified students.
+- **Tabs**: Waiting (oldest first, so it's fair), Approved and Rejected (history, newest first).
+- **Search** by name, email or matric number.
+- **Queue + detail layout**: the queue is on the left (face thumbnail, name, matric, position #, time). The selected request opens on the right. On phones, tapping a request opens it full width, with "← All requests" to go back.
+- **Side-by-side comparison**: LASU ID card (front), live photo and face at sign-up. Tap any photo for a **full-screen viewer** with zoom (up to 400%), rotate, and quick switching between the three photos.
+- **Student details**: matric (large), WhatsApp (tap to chat), department and status, address, submitted time, account age, email-confirmed badge, and the number of earlier attempts.
+- **Duplicate warning**: a red banner if another verified account already uses the same matric number.
+- **Checklist**: face on ID = live photo; live photo = sign-up face; name and matric match. Approving without ticking all three is allowed but labelled "Approve anyway".
+- **Reject** with one-tap reasons (blurry ID, face mismatch, wrong matric, invalid card, unclear live photo) or a custom reason. The student sees it and can try again.
+- **Auto-advance**: after each decision the next student opens automatically.
+- Photo links are signed and **expire after 10 minutes**. ID card and live photo are deleted after the decision.
+
+### 4.2 Deleting a user
+`Users` or `Sign-ups` → **Delete** → choose or type a reason → **Delete permanently**.
+- Removes the account, profile, listings, messages, favourites, notifications, verification requests and private photos.
+- **Blocked** when the user has money in their wallet, an open (paid or disputed) order, or a withdrawal in progress. Settle those first, or ban the user instead.
+- Admin accounts can't be deleted this way.
+- Recorded in the audit log with the user's name, email and the reason.
+
+---
+
+## 5. Notifications
+
+| Channel | When |
+|---|---|
+| **In-app** (bell icon, `/dashboard/notifications`) | New message on your listing, offers, offer accepted or declined, order paid, delivered or released, dispute, refund, verification approved or rejected, listing approved, rejected or removed, wallet credited, withdrawal sent or failed. |
+| **Phone/laptop push** (outside the site) | Everything above **plus every chat reply**, even when CampusCycle is closed. Admins also get pushes for: new sign-up, new verification waiting, listing waiting for approval. |
+| **Email** | Account emails: confirmation, password reset. |
+
+### How push works
+- It uses standard **Web Push** with VAPID keys. It's free, with no third-party service: each browser's own push service delivers it (Google for Chrome/Android, Apple for Safari/iPhone, Microsoft for Edge, Mozilla for Firefox).
+- The user taps **Turn on notifications** (dashboard banner or Settings) → the browser asks permission → the device's subscription is saved in `push_subscriptions`. Each device is enabled separately.
+- [public/sw.js](../public/sw.js) (the service worker) shows the notification and opens the right page when tapped. Notifications for the same chat replace each other instead of piling up.
+- Server side: `notify()` in [src/lib/audit.ts](../src/lib/audit.ts) saves the in-app notification and schedules a push with Next.js `after()`, so it is sent after the database transaction has committed and never slows the page. Chat replies call `pushLater()` directly. Expired subscriptions (HTTP 404/410) are removed automatically.
+- **iPhone:** Apple only allows web push for sites added to the home screen. Safari → Share → **Add to Home Screen** → open CampusCycle from the icon → turn on notifications. [src/app/manifest.ts](../src/app/manifest.ts) and the icons in `public/` make this work.
+
+---
+
+## 6. Money: wallet, escrow and fees
+
+All amounts are stored as whole **kobo** (integers) to avoid rounding errors. Every balance change goes through one function, `moveMoney()` ([src/features/wallet/ledger.ts](../src/features/wallet/ledger.ts)), which writes a `wallet_entries` row and updates `wallets.balance_kobo` in the same transaction. A database `CHECK` stops balances going negative.
+
+**Deposit flow**
+1. The user enters an amount → the server adds Paystack's fee → creates a `payments` row (pending) → Paystack checkout.
+2. Paystack redirects back **and** calls the webhook `/api/paystack/webhook` (signature verified with HMAC-SHA512).
+3. `fulfilDeposit()` re-verifies the transaction with Paystack, checks the amount, locks the row and credits the wallet **exactly once**, whichever of the two arrives first.
+
+**Purchase (escrow)**
+1. Checkout locks the listing row (`SELECT … FOR UPDATE`) so two buyers can't buy the same item.
+2. The buyer's wallet is debited → `transactions` row with status `paid` → the listing becomes `sold` (hidden).
+3. Buyer confirms → `releaseOrder()` pays the seller (item − commission + delivery base) and records the platform's commission in `commissions`.
+4. Dispute → admin chooses release or refund. Auto-release after N days runs when orders pages are opened (no cron needed).
+
+**Withdrawal**
+1. The user saves a bank account (name confirmed by Paystack) → requests an amount.
+2. The wallet is debited immediately; the `withdrawals` row stores the amount and `fee_kobo` (Paystack transfer fee).
+3. Admin approves (or it's automatic if approval is off) → Paystack transfer of **amount − fee**.
+4. Failure → the full amount goes back to the wallet automatically.
+
+---
+
+## 7. Technology stack
+
+All free tiers.
+
+| Layer | Technology | Why |
+|---|---|---|
+| Framework | **Next.js 16** (App Router, Server Components, Server Actions, Cache Components) | One codebase for pages and back end; fast server rendering |
+| Language | **TypeScript** | Type safety end to end |
+| UI | **React 19**, **Tailwind CSS 4**, **shadcn/ui** (Radix), lucide icons, sonner toasts | Accessible, mobile-first components |
+| Database | **Neon PostgreSQL** (serverless) | Relational data, constraints, full-text search |
+| ORM | **Drizzle ORM** + drizzle-kit migrations | Typed SQL, versioned migrations |
+| Auth | **Better Auth** | Email/password, email confirmation, sessions, bans |
+| Images | **Cloudinary** | Public listing photos; **private** (authenticated) verification photos |
+| Payments | **Paystack** (test mode) | Nigerian cards, bank, USSD, transfers |
+| Email | Nodemailer + Gmail SMTP | Confirmation and password-reset emails |
+| Push | **web-push** + Service Worker + Web App Manifest | Notifications outside the site |
+| Validation | **Zod 4** | Same rules in forms and on the server |
+| Hosting | **Vercel** | Automatic deploys from GitHub `master` |
+
+---
+
+## 8. Architecture
+
+```
+Browser (phone/laptop)
+  │  HTML/RSC stream, Server Action calls, push subscription
+  ▼
+Vercel — Next.js app
+  ├─ proxy.ts ............ fast cookie check for /dashboard, /sell, /admin, /checkout
+  ├─ Server Components ... read data, render pages
+  ├─ Server Actions ...... every change (validated with Zod, guarded by role)
+  ├─ /api/auth/* ......... Better Auth
+  ├─ /api/paystack/webhook  payment and transfer events
+  └─ after() ............. push notifications after the response
+        │                 │                │                 │
+        ▼                 ▼                ▼                 ▼
+   Neon Postgres     Cloudinary        Paystack     Browser push services
+```
+
+Key principles:
+- **The server is the source of truth.** Every Server Action re-checks the session and role (`guardAction("user" | "verified-student" | "admin" | "super-admin")`) and validates input with Zod. The proxy is only a fast first filter.
+- **Transactions** for anything touching money or several tables. **Row locks** where two people could race (buying the same item, crediting a deposit).
+- **Caching**: public listing pages use `"use cache"` with the `listings` tag. Any change that affects what buyers see calls `updateTag("listings")`.
+- **Audit**: admin actions are written with `writeAudit()` in the same transaction.
+
+---
+
+## 9. Code organisation
+
+```
+src/
+  app/                     Routes (App Router)
+    (public)/              Home, marketplace, listing pages, about, safety, terms…
+    (auth)/                login, register, verify-email, forgot/reset password
+    (dashboard)/           dashboard, sell, checkout (signed-in users)
+      dashboard/settings/  address-form.tsx, password, notifications, deletion
+      dashboard/profile/   profile + verification-form.tsx (ID card + live photo)
+    admin/                 admin dashboard
+      verifications/       page.tsx (queue + detail), photo-viewer.tsx, decision-bar.tsx
+      users/               full user list + delete
+      signups/             sign-ups by date
+      delete-user-button.tsx, delete-listing-button.tsx, review-actions.tsx …
+    api/auth/[...all]      Better Auth handler
+    api/paystack/webhook   Paystack events
+    manifest.ts            Web App Manifest (home-screen install, iPhone push)
+  components/
+    forms/face-capture.tsx Camera capture (phone camera / webcam; liveOnly mode)
+    shared/push-toggle.tsx "Turn on notifications" (card + banner)
+    listings/, layout/, home/, ui/ …
+  features/                Server logic per area: actions.ts (mutations), queries.ts (reads), schemas.ts (Zod)
+    auth/  listings/  orders/  wallet/  messaging/ (incl. push-actions.ts)  profile/  admin/  settings/ …
+  lib/
+    fees.ts                ALL fee maths (deposit, withdrawal, order)
+    policy.ts              Public wording of the rules
+    push.ts                Send web push (server)
+    push-public.ts         VAPID public key
+    audit.ts               writeAudit(), notify(), pushLater(), pushAdminsLater()
+    cloudinary.ts          Uploads, signed private URLs, deletes
+    paystack.ts            Paystack API client
+    session.ts             getCurrentUser(), guardAction(), requireAdmin()
+  db/schema/               Drizzle tables, one file per area
+public/
+  sw.js                    Service worker for push
+  icon-192.png, icon-512.png, apple-touch-icon.png
+drizzle/                   SQL migrations 0000 → 0009
+scripts/seed.ts            Reference data (LASU, categories, Ojo locations, featured packages)
+tests/unit/fees.test.ts    Fee calculation tests
+```
+
+---
+
+## 10. Database
+
+31 tables in Neon PostgreSQL, grouped by area:
+
+| Area | Tables |
+|---|---|
+| Auth (Better Auth) | `user`, `session`, `account`, `verification`, `rate_limit` |
+| Accounts | `universities`, `campus_locations`, `profiles`, `student_verifications` |
+| Listings | `categories`, `products`, `product_images`, `favourites` |
+| Messaging | `conversations`, `messages`, `blocks`, `notifications`, `push_subscriptions` |
+| Moderation | `reports`, `admin_audit_logs`, `platform_settings`, `app_rate_limits` |
+| Payments | `transactions` (escrow orders), `payments`, `commissions`, `featured_packages`, `featured_listings` |
+| Wallet | `wallets`, `wallet_entries` (ledger), `withdrawals` |
+
+Important columns added recently:
+
+| Table.column | Meaning |
+|---|---|
+| `profiles.address` | Delivery address; required at sign-up, editable in Settings |
+| `profiles.whatsapp_number` | WhatsApp number from sign-up (admins only) |
+| `profiles.signup_selfie_public_id` | Private Cloudinary id of the face taken at sign-up |
+| `student_verifications.selfie_public_id` | Private id of the live photo (deleted after review) |
+| `withdrawals.fee_kobo` | Paystack transfer fee taken from the withdrawal |
+| `push_subscriptions.*` | One row per device with notifications on (`endpoint`, `p256dh`, `auth`) |
+
+Database-level protections: `CHECK` constraints (prices, non-negative balances, photo positions), unique matric number, one pending verification per user, generated full-text search column, an append-only trigger on `admin_audit_logs`, and foreign keys that keep money records (`RESTRICT`).
+
+---
+
+## 11. Security and privacy
+
+- **Passwords** are hashed by Better Auth. Sessions use HTTP-only cookies. Suspended or banned users are signed out everywhere.
+- **Authorisation** is checked inside every Server Action and admin page, not just in the proxy.
+- **Input validation** with Zod on the server for every form and action.
+- **Rate limits** on sign-up, login, uploads, chat, orders, deposits, withdrawals and listing creation.
+- **Private documents**: ID cards, live photos and sign-up faces are Cloudinary *authenticated* assets. They're viewable only through signed links that expire in 10 minutes and are shown only to admins. ID card and live photo are deleted after review.
+- **Payments**: the webhook signature is verified, amounts are re-verified with Paystack, and wallets are credited once (row lock + `fulfilled_at`).
+- **Secrets** stay in environment variables, never in code. Only `NEXT_PUBLIC_*` values (Cloudinary cloud name, Paystack public key, VAPID public key) reach the browser.
+- **Audit log** of all admin actions, protected from edits by a database trigger.
+- **Privacy**: WhatsApp numbers, addresses and matric numbers are never shown publicly. Addresses are shared only with the seller of an order the buyer chose delivery for.
+
+---
+
+## 12. Configuration (environment variables)
+
+Set these in `.env.local` (local) and in Vercel → Project → Settings → Environment Variables (live). Mark secrets as **Sensitive** on Vercel.
+
+| Variable | Secret? | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | no | Public URL, used in emails and Paystack callbacks |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | yes | Neon connection strings |
+| `BETTER_AUTH_SECRET` | yes | Signs sessions |
+| `BETTER_AUTH_URL` | no | Same as the site URL |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | password yes | Sending emails (Gmail app password) |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | no | Cloudinary cloud name (has a built-in fallback) |
+| `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | secret yes | Uploads and signed URLs |
+| `PAYSTACK_SECRET_KEY` | yes | Paystack server API + webhook signature |
+| `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | no | Paystack public key |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | no | Web push public key (has a built-in fallback) |
+| `VAPID_PRIVATE_KEY` | **yes** | Web push private key. **Without it, push is silently off.** |
+| `VAPID_SUBJECT` | no | Optional `mailto:` contact for push services |
+
+Generate a new VAPID pair with `npx web-push generate-vapid-keys`. If you change the pair, every device has to turn notifications on again.
+
+---
+
+## 13. Running locally
+
+Requirements: Node.js 20.9+, npm, a Neon database.
+
+```bash
+npm install
+cp .env.example .env.local     # fill in the values
+npm run db:migrate             # create/upgrade tables
+npm run db:seed                # LASU, categories, Ojo campus spots, featured packages
+npm run dev                    # http://localhost:3000
+npm run admin:promote -- you@example.com   # make your confirmed account super admin
+```
+
+Without SMTP settings, confirmation links are printed in the terminal instead of emailed.
+
+## 14. Deploying
+
+1. Push to GitHub `master` → Vercel builds and deploys automatically.
+2. **Before** deploying code that needs new columns or tables, run `npm run db:migrate` locally against the production database.
+3. After adding or changing environment variables on Vercel, **redeploy**.
+4. Paystack webhook URL: `https://<domain>/api/paystack/webhook`.
+
+## 15. Database migrations
+
+| # | File | What it does |
+|---|---|---|
+| 0000 | initial_schema | All core tables |
+| 0001 | audit_log_immutable | Append-only trigger on the audit log |
+| 0002 | listing_engagement | View counts, favourites |
+| 0003 | chowdeck_delivery | Delivery fields |
+| 0004 | escrow_wallet | Wallets, ledger, escrow transactions |
+| 0005 | payment_wallet_credit | Deposit credit amount |
+| 0006 | featured_wallet | Featured listings paid from the wallet |
+| 0007 | student_verification_methods | WhatsApp, sign-up face, verification selfie |
+| 0008 | address_and_withdrawal_fee | `profiles.address`, `withdrawals.fee_kobo`, other campuses turned off |
+| 0009 | push_subscriptions | Web push devices |
+
+To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --name <what>` → review the SQL → `npx drizzle-kit migrate`.
+
+## 16. Testing
+
+- `npm run typecheck`, `npm run lint` and `npm run build` must pass before pushing.
+- `npm test`: unit tests for the fee maths.
+- End-to-end checks were run with Playwright (Microsoft Edge) against the dev server for: sign-up with address and face, address update, ID-card-only verification form, buyer delivery choice with pre-filled address, admin verification workspace (phone + desktop, photo viewer, approve), admin user delete, manifest and service worker, and a real push subscription accepted by the push service (HTTP 201).
+- Paystack test card: `4084 0840 8408 4081`, expiry `12/30`, CVV `408`, PIN `0000`, OTP `123456`.
+
+## 17. Maintenance tasks
+
+| Task | Where |
+|---|---|
+| Approve students | Admin → Verifications |
+| Approve listings | Admin → Listing reviews |
+| Remove a user | Admin → Users → Delete (or Ban if they have money/open orders) |
+| Change commission / delivery fee | Admin → Settings & fees (super admin) |
+| Add a meet-up spot | `campus_locations` table (Neon console or `npm run db:studio`) |
+| Check money | Admin → Revenue |
+| Investigate an action | Admin → Audit log |
+| Go live with real payments | Replace Paystack test keys with live keys after Paystack verifies the business |
+
+## 18. Troubleshooting
+
+| Symptom | Likely cause / fix |
+|---|---|
+| No confirmation email on the live site | `SMTP_USER` / `SMTP_PASSWORD` missing on Vercel → add and redeploy |
+| Listing photos broken | Cloudinary keys missing on Vercel |
+| "Payments aren't set up yet" | Paystack keys missing on Vercel |
+| Phone notifications never arrive | `VAPID_PRIVATE_KEY` missing on Vercel; the user hasn't tapped "Turn on"; notifications blocked in browser settings; on iPhone the site isn't opened from the home screen |
+| "Turn on notifications" does nothing in a private/incognito window | Browsers don't support push in private mode; use a normal window |
+| Can't delete a user | They have a wallet balance, an open order or a pending withdrawal; settle it or ban instead |
+| "Delivery Status Notification (Failure)" emails in the admin Gmail | An email was sent to an address that doesn't exist. Test addresses (`@example.com`, `.test`, `.invalid`) are now skipped automatically by `sendEmail()` in `src/lib/email.ts`. |
+| Build error about `new Date()` in a component | Cache Components rule: move it into a `"use cache"` function or behind Suspense |
+
+## 19. Change history
+
+| Date | Change |
+|---|---|
+| Dec 2026 | Ojo campus only; address required at sign-up and editable in Settings; buyer chooses delivery or meetup on every listing with the saved address pre-filled; deposits and withdrawals charge only Paystack's fee; listing approval always required; verification reduced to ID card + live photo; redesigned admin verification workspace; full user details and delete in admin; phone/laptop push notifications (incl. chat replies and admin alerts); home-screen install (manifest + icons). |
+| Dec 2026 | Admin can delete any listing; sample listings; Cloudinary cloud-name fallback. |
+| Dec 2026 | Face photo + WhatsApp at sign-up; admin Sign-ups page by date. |
+| Dec 2026 | Visual upgrade with mobile-first animations. |
+| Nov–Dec 2026 | Core marketplace: accounts, verification, listings, search, chat and offers, escrow wallet, Paystack, admin dashboard. |
