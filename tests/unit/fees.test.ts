@@ -2,7 +2,7 @@
  * Fee calculation checks. Run: npx tsx tests/unit/fees.test.ts
  * (No test framework needed; exits with code 1 if any check fails.)
  */
-import { computeOrderFees, depositProcessingFee, type FeeSettings } from "../../src/lib/fees";
+import { computeOrderFees, depositWalletCredit, estimatePaystackDepositFee, withdrawalTransferFee, type FeeSettings } from "../../src/lib/fees";
 
 const base: FeeSettings = {
   commissionType: "percent",
@@ -36,10 +36,11 @@ check("10% of ₦1,500 delivery base is ₦150", pctDelivery.deliveryEarningKobo
 
 check("money balances on every order: total = seller + platform", [meetup, delivery, fixedHuge, pctDelivery].every((f) => f.totalKobo === f.sellerPayoutKobo + f.platformEarningKobo));
 
-const fee5k = depositProcessingFee(500_000);
-check(`₦5,000 top-up processing fee is about ₦178 (got ₦${fee5k / 100})`, fee5k > 17_000 && fee5k < 18_000);
-check("processing fee capped at ₦2,000", depositProcessingFee(100_000_000) === 200_000);
-check("no ₦100 flat fee under ₦2,500", depositProcessingFee(200_000) < 4_000);
+check("wallet gets amount minus Paystack's real fee", depositWalletCredit(500_000, 17_500) === 482_500);
+check("falls back to estimate when Paystack omits the fee", depositWalletCredit(500_000, null) === 500_000 - estimatePaystackDepositFee(500_000));
+check("estimate capped at ₦2,000", estimatePaystackDepositFee(100_000_000) === 200_000);
+check("no ₦100 flat fee under ₦2,500", estimatePaystackDepositFee(200_000) === 3_000);
+check("transfer fee tiers ₦10/₦25/₦50", withdrawalTransferFee(500_000) === 1_000 && withdrawalTransferFee(500_100) === 2_500 && withdrawalTransferFee(5_000_100) === 5_000);
 
 let threw = false;
 try {

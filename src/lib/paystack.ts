@@ -60,6 +60,10 @@ export type VerifiedTransaction = {
   channel: string;
   paid_at: string | null;
   gateway_response: string;
+  /** Fee Paystack actually charged on this transaction, in kobo. */
+  fees?: number | null;
+  /** The amount we asked for. Differs from `amount` when the Paystack account makes customers pay the fee on top. */
+  requested_amount?: number | null;
 };
 
 export async function verifyTransaction(reference: string): Promise<VerifiedTransaction> {

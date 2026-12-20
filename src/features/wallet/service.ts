@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { payments, withdrawals } from "@/db/schema";
 import { notify } from "@/lib/audit";
+import { depositWalletCredit } from "@/lib/fees";
 import { formatKobo } from "@/lib/money";
 import { initiateTransfer, verifyTransaction, PaystackError } from "@/lib/paystack";
 import { moveMoney } from "./ledger";
@@ -28,7 +29,9 @@ export async function fulfilDeposit(reference: string): Promise<"credited" | "al
     }
     return "pending";
   }
-  if (verified.amount !== payment.amountKobo || verified.currency !== "NGN") {
+  // If the Paystack account passes fees to customers, `amount` includes the fee and `requested_amount` is ours.
+  const requested = verified.requested_amount ?? verified.amount;
+  if ((verified.amount !== payment.amountKobo && requested !== payment.amountKobo) || verified.currency !== "NGN") {
     console.error("Deposit amount mismatch", { reference, expected: payment.amountKobo, got: verified.amount });
     await db.update(payments).set({ status: "failed", failureReason: "Amount mismatch", providerResponse: verified }).where(eq(payments.id, payment.id));
     return "failed";
@@ -39,13 +42,16 @@ export async function fulfilDeposit(reference: string): Promise<"credited" | "al
     const [locked] = await tx.execute<{ fulfilled_at: Date | null }>(sql`SELECT fulfilled_at FROM payments WHERE id = ${payment.id} FOR UPDATE`);
     if (locked?.fulfilled_at) return "already" as const;
 
+    // Older deposits stored the credit up front; new ones get amount paid − Paystack's real fee.
+    // Customer paid the fee on top (Paystack setting) → wallet gets the full amount. Otherwise amount − Paystack's real fee.
+    const customerPaidFee = verified.amount > payment.amountKobo;
+    const credit = payment.walletCreditKobo ?? (customerPaidFee ? payment.amountKobo : depositWalletCredit(verified.amount, verified.fees));
     await tx
       .update(payments)
-      .set({ status: "success", paidAt: verified.paid_at ? new Date(verified.paid_at) : new Date(), fulfilledAt: new Date(), channel: verified.channel, paystackTransactionId: String(verified.id), providerResponse: verified })
+      .set({ walletCreditKobo: credit, status: "success", paidAt: verified.paid_at ? new Date(verified.paid_at) : new Date(), fulfilledAt: new Date(), channel: verified.channel, paystackTransactionId: String(verified.id), providerResponse: verified })
       .where(eq(payments.id, payment.id));
-    const credit = payment.walletCreditKobo ?? payment.amountKobo;
     await moveMoney(tx, { userId: payment.userId, amountKobo: credit, type: "deposit", description: "Wallet top-up", paymentId: payment.id });
-    await notify(tx, payment.userId, { type: "payment_success", title: `${formatKobo(credit)} added to your wallet`, link: "/dashboard/wallet" });
+    await notify(tx, payment.userId, { type: "payment_success", title: `${formatKobo(credit)} added to your wallet`, body: customerPaidFee ? `You paid ${formatKobo(verified.amount)} including Paystack's fee.` : `You paid ${formatKobo(verified.amount)}. Only Paystack's processing fee was deducted.`, link: "/dashboard/wallet" });
     return "credited" as const;
   });
 }

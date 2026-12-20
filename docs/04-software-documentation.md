@@ -103,13 +103,15 @@ An admin then compares the ID card, the live photo and the face taken at sign-up
 ### 2.6 Fees: deposits and withdrawals carry only Paystack's fee
 | Money movement | Fee | Who pays |
 |---|---|---|
-| Wallet top-up (deposit) | **Only Paystack's card/bank fee**: 1.5% + ₦100, with the ₦100 waived under ₦2,500 and the fee capped at ₦2,000. CampusCycle adds nothing. | The person topping up. It's shown before paying, so the wallet receives the full amount. |
-| Withdrawal to bank | **Only Paystack's transfer fee**: ₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above. CampusCycle adds nothing. | Taken from the withdrawal; the bank receives amount − fee. Shown before confirming. |
+| Wallet top-up (deposit) | **Only Paystack's card/bank fee.** CampusCycle adds nothing. | The person topping up. Works with either Paystack setting (Paystack → Settings → Preferences → transaction charges). **Recommended: the business pays the charges.** Then the Paystack page shows exactly the typed amount, and the wallet gets that amount minus the fee Paystack actually charged (read from Paystack after payment). If customers pay the charges instead, Paystack adds its fee on its own checkout page and the wallet gets the full typed amount. |
+| Withdrawal to bank | **Only Paystack's transfer fee** (Paystack's published tiers: ₦10 / ₦25 / ₦50). CampusCycle adds nothing. | Taken from the withdrawal; the bank receives amount − fee. |
 | Buying | No buyer service fee. Item price (+ delivery if chosen). | Buyer |
 | Selling | CampusCycle commission (admin-set, currently 5%), taken when the sale completes. | Seller |
 | Featured listing | Optional paid boost from the wallet. | Seller |
 
-The fee formulas live in one file, [src/lib/fees.ts](../src/lib/fees.ts) (`depositProcessingFee`, `withdrawalTransferFee`, `computeOrderFees`), and the public wording lives in [src/lib/policy.ts](../src/lib/policy.ts). Check Paystack's current pricing on paystack.com before going live.
+**No fee figure is shown before paying.** Paystack's fee can vary by card, bank and channel, and showing one number on CampusCycle and another on Paystack would hurt trust. Screens say only that Paystack's fee is deducted and CampusCycle adds none. After a top-up, the notification shows the amount paid and the amount credited.
+
+The fee logic lives in one file, [src/lib/fees.ts](../src/lib/fees.ts) (`depositWalletCredit`, `estimatePaystackDepositFee` as a fallback only, `withdrawalTransferFee`, `computeOrderFees`), and the public wording lives in [src/lib/policy.ts](../src/lib/policy.ts). Check Paystack's current pricing on paystack.com before going live.
 
 ---
 
@@ -204,9 +206,9 @@ Built to process many requests quickly:
 All amounts are stored as whole **kobo** (integers) to avoid rounding errors. Every balance change goes through one function, `moveMoney()` ([src/features/wallet/ledger.ts](../src/features/wallet/ledger.ts)), which writes a `wallet_entries` row and updates `wallets.balance_kobo` in the same transaction. A database `CHECK` stops balances going negative.
 
 **Deposit flow**
-1. The user enters an amount → the server adds Paystack's fee → creates a `payments` row (pending) → Paystack checkout.
+1. The user enters an amount → `payments` row (pending) for **exactly that amount** → Paystack checkout shows the same amount.
 2. Paystack redirects back **and** calls the webhook `/api/paystack/webhook` (signature verified with HMAC-SHA512).
-3. `fulfilDeposit()` re-verifies the transaction with Paystack, checks the amount, locks the row and credits the wallet **exactly once**, whichever of the two arrives first.
+3. `fulfilDeposit()` re-verifies the transaction with Paystack, checks the amount, locks the row and credits the wallet **exactly once** (whichever of the two arrives first) with amount − Paystack's real `fees`. That credit is saved in `payments.wallet_credit_kobo`.
 
 **Purchase (escrow)**
 1. Checkout locks the listing row (`SELECT … FOR UPDATE`) so two buyers can't buy the same item.
@@ -455,6 +457,7 @@ To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --nam
 
 | Date | Change |
 |---|---|
+| Dec 2026 | Wallet and Orders added to the header and phone menus. Top-ups charge exactly the typed amount, with Paystack's real fee deducted; no fee figures shown in advance. |
 | Dec 2026 | Ojo campus only; address required at sign-up and editable in Settings; buyer chooses delivery or meetup on every listing with the saved address pre-filled; deposits and withdrawals charge only Paystack's fee; listing approval always required; verification reduced to ID card + live photo; redesigned admin verification workspace; full user details and delete in admin; phone/laptop push notifications (incl. chat replies and admin alerts); home-screen install (manifest + icons). |
 | Dec 2026 | Admin can delete any listing; sample listings; Cloudinary cloud-name fallback. |
 | Dec 2026 | Face photo + WhatsApp at sign-up; admin Sign-ups page by date. |

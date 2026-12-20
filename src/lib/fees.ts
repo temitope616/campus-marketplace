@@ -55,18 +55,23 @@ export function computeOrderFees(itemKobo: number, withDelivery: boolean, s: Fee
 }
 
 /**
- * Deposits and withdrawals carry ONLY Paystack's own fee — CampusCycle adds nothing on top.
+ * Deposits and withdrawals carry ONLY Paystack's own fee — CampusCycle adds nothing.
+ * We never show a fee figure in advance (it can differ by card/bank/channel, and two different
+ * numbers on screen would hurt trust). The customer pays exactly the amount they typed.
  *
- * Deposit (Paystack local card/bank pricing): 1.5% + ₦100, the ₦100 waived when the charge is
- * under ₦2,500, total fee capped at ₦2,000. The depositor pays it so the wallet gets the full amount.
- * Confirm current pricing on paystack.com/pricing before going live.
+ * Deposit: the wallet is credited with the amount paid MINUS the fee Paystack actually charged,
+ * read from Paystack's verify response. This estimate (1.5% + ₦100 from ₦2,500, capped at ₦2,000)
+ * is only a fallback if Paystack ever omits the fee.
  */
-export function depositProcessingFee(amountKobo: number): number {
-  const CAP = 200_000;
-  // Gross-up so that after Paystack's cut the wallet receives exactly amountKobo.
-  let gross = Math.ceil(amountKobo / (1 - 0.015));
-  if (gross >= 250_000) gross = Math.ceil((amountKobo + 10_000) / (1 - 0.015)); // ₦100 flat applies
-  return Math.min(gross - amountKobo, CAP);
+export function estimatePaystackDepositFee(paidKobo: number): number {
+  const fee = Math.ceil(paidKobo * 0.015) + (paidKobo >= 250_000 ? 10_000 : 0);
+  return Math.min(fee, 200_000);
+}
+
+/** Wallet credit for a deposit: amount paid minus Paystack's actual fee (never below zero). */
+export function depositWalletCredit(paidKobo: number, paystackFeeKobo: number | null | undefined): number {
+  const fee = typeof paystackFeeKobo === "number" && paystackFeeKobo >= 0 ? paystackFeeKobo : estimatePaystackDepositFee(paidKobo);
+  return Math.max(0, paidKobo - fee);
 }
 
 /**

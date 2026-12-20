@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { payments, profiles, wallets, withdrawals } from "@/db/schema";
 import { notify, writeAudit } from "@/lib/audit";
 import { getSiteUrl } from "@/lib/env";
-import { depositProcessingFee, withdrawalTransferFee } from "@/lib/fees";
+import { withdrawalTransferFee } from "@/lib/fees";
 import { formatKobo } from "@/lib/money";
 import {
   createTransferRecipient,
@@ -38,8 +38,8 @@ export async function startDepositAction(amountNaira: number): Promise<{ ok: tru
   if (!amount.success) return { ok: false, error: amount.error.issues[0].message };
   if (!(await consumeRateLimit(`deposit:${guard.user.id}`, 10, 60 * 60))) return { ok: false, error: "Too many attempts. Try again later." };
 
-  const creditKobo = amount.data * 100;
-  const chargeKobo = creditKobo + depositProcessingFee(creditKobo);
+  // The customer pays exactly what they typed. Paystack's actual fee is deducted when the wallet is credited.
+  const chargeKobo = amount.data * 100;
   const reference = newReference("DEP");
 
   await db.insert(payments).values({
@@ -47,7 +47,7 @@ export async function startDepositAction(amountNaira: number): Promise<{ ok: tru
     purpose: "wallet_deposit",
     reference,
     amountKobo: chargeKobo,
-    walletCreditKobo: creditKobo,
+    walletCreditKobo: null, // set when Paystack confirms (amount − Paystack's real fee)
     status: "pending",
   });
 

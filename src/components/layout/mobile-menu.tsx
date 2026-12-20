@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LayoutDashboard, LogOut, Menu, Plus, Settings, Shield, UserRound } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Package, Plus, Settings, Shield, UserRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -76,6 +76,12 @@ export function MobileMenu({ user }: { user: HeaderUser | null }) {
             <nav aria-label="Account" className="px-3 py-3">
               <Link href="/dashboard" onClick={close} className={rowClass}>
                 <LayoutDashboard className="size-4 text-muted-foreground" /> Dashboard
+              </Link>
+              <Link href="/dashboard/wallet" onClick={close} className={rowClass}>
+                <Wallet className="size-4 text-muted-foreground" /> Wallet
+              </Link>
+              <Link href="/dashboard/orders" onClick={close} className={rowClass}>
+                <Package className="size-4 text-muted-foreground" /> Orders
               </Link>
               <Link href="/dashboard/profile" onClick={close} className={rowClass}>
                 <UserRound className="size-4 text-muted-foreground" /> Profile

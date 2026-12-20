@@ -123,7 +123,7 @@ export function CheckoutForm({
 
       {shortBy > 0 ? (
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">You need {formatKobo(shortBy)} more in your wallet.</p>
+          <p className="text-sm text-muted-foreground">You need {formatKobo(shortBy)} more in your wallet. Top up a little extra, since Paystack&apos;s fee is deducted from top-ups.</p>
           <Button asChild className="h-12 w-full">
             <Link href="/dashboard/wallet">Top up wallet</Link>
           </Button>

@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ditherBurst } from "@/components/fx/dither-burst";
 import { confirmDepositAction, getBanksAction, lookupAccountAction, requestWithdrawalAction, saveBankAccountAction, startDepositAction } from "@/features/wallet/actions";
-import { depositProcessingFee, withdrawalTransferFee } from "@/lib/fees";
 import { formatKobo, formatNaira } from "@/lib/money";
 
 const input = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring focus:ring-3 focus:ring-ring/15";
@@ -21,7 +20,6 @@ export function DepositForm({ disabled }: { disabled: boolean }) {
   const [amount, setAmount] = useState("");
   const [pending, start] = useTransition();
   const naira = toNaira(amount);
-  const fee = naira >= 100 ? depositProcessingFee(naira * 100) : 0;
 
   return (
     <form
@@ -46,11 +44,7 @@ export function DepositForm({ disabled }: { disabled: boolean }) {
           </button>
         ))}
       </div>
-      {naira >= 100 && (
-        <p className="text-xs text-muted-foreground">
-          Paystack processing fee {formatKobo(fee)} · you pay <span className="font-semibold text-foreground">{formatKobo(naira * 100 + fee)}</span>, wallet gets {formatNaira(naira)}
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">Only Paystack&apos;s processing fee applies. CampusCycle adds no fee.</p>
       <Button type="submit" className="w-full" disabled={disabled || pending || naira < 100}>
         {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
         Continue to Paystack
@@ -184,12 +178,7 @@ export function WithdrawForm({ disabled, balanceKobo }: { disabled: boolean; bal
           Max
         </Button>
       </div>
-      {naira > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Paystack transfer fee {formatKobo(withdrawalTransferFee(naira * 100))} · your bank gets{" "}
-          <span className="font-semibold text-foreground">{formatKobo(Math.max(0, naira * 100 - withdrawalTransferFee(naira * 100)))}</span>. CampusCycle adds no fee.
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">Paystack&apos;s bank transfer fee is deducted from the withdrawal; CampusCycle adds no fee.</p>
       <Button type="submit" className="w-full" disabled={disabled || pending || naira <= 0}>
         {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
         Withdraw
