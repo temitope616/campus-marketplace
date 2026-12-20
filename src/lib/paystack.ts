@@ -12,6 +12,19 @@ export function isPaystackConfigured(): boolean {
   return Boolean(process.env.PAYSTACK_SECRET_KEY);
 }
 
+/** True while the site runs on Paystack TEST keys (sk_test_…): no real money moves. */
+export function isPaystackTestMode(): boolean {
+  return (process.env.PAYSTACK_SECRET_KEY ?? "").startsWith("sk_test_");
+}
+
+/**
+ * Paystack test mode only allows 3 real bank-account lookups a day and won't create transfer
+ * recipients for real accounts. Its test bank (code 001) resolves any 10-digit number, so it's
+ * offered in test mode, and withdrawals to it are completed as simulated transfers.
+ */
+export const TEST_BANK: Bank = { name: "Paystack Test Bank (test mode only)", code: "001", slug: "paystack-test-bank" };
+export const TEST_RECIPIENT_PREFIX = "TEST_RCP_";
+
 type PaystackResponse<T> = { status: boolean; message: string; data: T };
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {

@@ -2,14 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, PackageCheck, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ditherBurst } from "@/components/fx/dither-burst";
 import { confirmReceivedAction, markDeliveredAction, openDisputeAction, sellerCancelOrderAction } from "@/features/orders/actions";
 
-type Kind = "confirm" | "dispute" | "cancel" | null;
+type Kind = "confirm" | "dispute" | "cancel" | "sent" | null;
 
 export function OrderActions({ orderId, role, delivered }: { orderId: string; role: "buyer" | "seller"; delivered: boolean }) {
   const router = useRouter();
@@ -33,9 +33,12 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
     <div className="mt-3 flex flex-wrap gap-2">
       {role === "buyer" ? (
         <>
-          <Button size="sm" onClick={() => setDialog("confirm")} disabled={pending}>
-            I received it
-          </Button>
+          {/* The buyer can only confirm after the seller has said the package was sent out. */}
+          {delivered && (
+            <Button size="sm" onClick={() => setDialog("confirm")} disabled={pending}>
+              <PackageCheck data-icon="inline-start" /> I&apos;ve received it
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={() => setDialog("dispute")} disabled={pending}>
             Report a problem
           </Button>
@@ -43,9 +46,8 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
       ) : (
         <>
           {!delivered && (
-            <Button size="sm" onClick={() => run(() => markDeliveredAction(orderId))} disabled={pending}>
-              {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
-              Mark as delivered
+            <Button size="sm" onClick={() => setDialog("sent")} disabled={pending}>
+              <Truck data-icon="inline-start" /> I&apos;ve sent the package out
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => setDialog("cancel")} disabled={pending}>
@@ -58,14 +60,16 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {dialog === "confirm" ? "Confirm you received the item?" : dialog === "dispute" ? "Report a problem" : "Cancel this order?"}
+              {dialog === "confirm" ? "Confirm you received the item?" : dialog === "dispute" ? "Report a problem" : dialog === "sent" ? "Have you sent the package out?" : "Cancel this order?"}
             </DialogTitle>
             <DialogDescription>
               {dialog === "confirm"
                 ? "Only confirm if you have the item and it's as described. The payment will be released to the seller and can't be reversed."
                 : dialog === "dispute"
                   ? "The money stays on hold while our team looks into it. Tell us what went wrong."
-                  : "The buyer will get a full refund and your listing goes back on sale."}
+                  : dialog === "sent"
+                    ? "Only tap this once the item has left your hands (given to the Chowdeck rider, or handed to the buyer at the meetup). The buyer will then be asked to confirm they received it, and you get paid when they do."
+                    : "The buyer will get a full refund and the pieces go back on sale."}
             </DialogDescription>
           </DialogHeader>
           {dialog === "dispute" && (
@@ -84,18 +88,24 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
               Back
             </Button>
             <Button
-              variant={dialog === "confirm" ? "default" : "destructive"}
+              variant={dialog === "confirm" || dialog === "sent" ? "default" : "destructive"}
               disabled={pending || (dialog === "dispute" && reason.trim().length < 10)}
               onClick={() =>
                 run(
                   () =>
-                    dialog === "confirm" ? confirmReceivedAction(orderId) : dialog === "dispute" ? openDisputeAction(orderId, reason) : sellerCancelOrderAction(orderId),
+                    dialog === "confirm"
+                      ? confirmReceivedAction(orderId)
+                      : dialog === "dispute"
+                        ? openDisputeAction(orderId, reason)
+                        : dialog === "sent"
+                          ? markDeliveredAction(orderId)
+                          : sellerCancelOrderAction(orderId),
                   dialog === "confirm"
                 )
               }
             >
               {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
-              {dialog === "confirm" ? "Yes, release payment" : dialog === "dispute" ? "Report problem" : "Cancel & refund"}
+              {dialog === "confirm" ? "Yes, release payment" : dialog === "dispute" ? "Report problem" : dialog === "sent" ? "Yes, it's on its way" : "Cancel & refund"}
             </Button>
           </DialogFooter>
         </DialogContent>

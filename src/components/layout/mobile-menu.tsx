@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LayoutDashboard, LogOut, Menu, Package, Plus, Settings, Shield, UserRound, Wallet } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Package, Plus, Settings, Shield, ShoppingCart, UserRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -79,6 +79,9 @@ export function MobileMenu({ user }: { user: HeaderUser | null }) {
               </Link>
               <Link href="/dashboard/wallet" onClick={close} className={rowClass}>
                 <Wallet className="size-4 text-muted-foreground" /> Wallet
+              </Link>
+              <Link href="/cart" onClick={close} className={rowClass}>
+                <ShoppingCart className="size-4 text-muted-foreground" /> Cart
               </Link>
               <Link href="/dashboard/orders" onClick={close} className={rowClass}>
                 <Package className="size-4 text-muted-foreground" /> Orders

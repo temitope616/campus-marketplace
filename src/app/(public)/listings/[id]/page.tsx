@@ -73,7 +73,7 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
   }
 
   const isOwner = viewer?.id === listing.seller.id;
-  const sold = listing.status === "sold";
+  const sold = listing.status === "sold" || listing.quantity < 1;
   const [related, conversationId, settings] = await Promise.all([
     getRelatedListings(listing.id, listing.categoryId),
     viewer && !isOwner ? getConversationIdForListing(viewer.id, listing.id) : Promise.resolve(null),
@@ -108,7 +108,10 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="tabular text-[1.75rem] leading-none font-semibold tracking-tight">{formatNaira(listing.price)}</p>
-                <p className="mt-1.5 text-sm text-muted-foreground">{listing.isNegotiable ? "Price is negotiable" : "Fixed price"}</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {listing.isNegotiable ? "Price is negotiable" : "Fixed price"}
+                  {!sold && <> · {listing.quantity === 1 ? "1 available" : `${listing.quantity} available`}{listing.quantity > 1 && " (price per piece)"}</>}
+                </p>
               </div>
               {listing.featured && (
                 <span className="rounded-md bg-sponsored-tint px-2 py-1 text-xs font-semibold text-sponsored">Sponsored</span>
@@ -157,6 +160,8 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
                   loggedIn={Boolean(viewer)}
                   negotiable={listing.isNegotiable}
                   securePay={settings.marketplacePaymentsEnabled}
+                  price={listing.price}
+                  available={listing.quantity}
                 />
               )}
             </div>

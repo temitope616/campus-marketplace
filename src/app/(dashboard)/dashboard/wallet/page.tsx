@@ -7,7 +7,8 @@ import { getWalletOverview } from "@/features/wallet/queries";
 import { reconcilePendingDeposits } from "@/features/wallet/service";
 import { readSettings } from "@/features/settings/queries";
 import { formatKobo } from "@/lib/money";
-import { isPaystackConfigured } from "@/lib/paystack";
+import { isPaystackConfigured, isPaystackTestMode } from "@/lib/paystack";
+import { hasPin } from "@/lib/pin";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { BankAccountForm, DepositConfirmer, DepositForm, WithdrawForm } from "./wallet-forms";
@@ -23,6 +24,8 @@ export default async function WalletPage({ searchParams }: PageProps<"/dashboard
   const [params, wallet, settings] = await Promise.all([searchParams, getWalletOverview(user.id), readSettings()]);
   const reference = typeof params.reference === "string" ? params.reference : null;
   const configured = isPaystackConfigured();
+  const pinSet = await hasPin(user.id);
+  const testMode = isPaystackTestMode();
 
   return (
     <>
@@ -70,7 +73,7 @@ export default async function WalletPage({ searchParams }: PageProps<"/dashboard
                   {wallet.payout.bankName} · {wallet.payout.accountNumber}
                 </p>
               </div>
-              <WithdrawForm disabled={!configured || wallet.balanceKobo < settings.minWithdrawalKobo} balanceKobo={wallet.balanceKobo} />
+              <WithdrawForm disabled={!configured || wallet.balanceKobo < settings.minWithdrawalKobo} balanceKobo={wallet.balanceKobo} hasPin={pinSet} />
               <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Change bank account</summary>
                 <div className="mt-3">
@@ -80,6 +83,11 @@ export default async function WalletPage({ searchParams }: PageProps<"/dashboard
             </div>
           ) : (
             <BankAccountForm disabled={!configured} />
+          )}
+          {testMode && (
+            <p className="mt-3 rounded-lg bg-warning-tint px-3 py-2 text-xs text-warning">
+              Test mode: no real money moves. To test a withdrawal, save &quot;Paystack Test Bank&quot; with any 10-digit number. Withdrawals to it complete instantly (after admin approval if that setting is on).
+            </p>
           )}
         </SectionCard>
       </div>

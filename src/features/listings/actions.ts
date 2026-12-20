@@ -85,6 +85,7 @@ export async function createListingAction(_prev: FormState, formData: FormData):
         slug: slugify(data.title),
         description: data.description,
         price: data.price,
+        quantity: data.quantity,
         condition: data.condition,
         isNegotiable: Boolean(data.isNegotiable),
         contactPreference: data.contactPreference,
@@ -148,6 +149,10 @@ export async function updateListingAction(id: string, _prev: FormState, formData
     }
   } else if (["active", "paused"].includes(existing.status) && materialChange && approval) {
     status = "pending"; // title, description or photos changed: re-check before it goes live again
+  } else if (existing.status === "sold") {
+    // Sold out, and the seller added more pieces: back on sale (re-checked first if the listing itself changed).
+    status = materialChange && approval ? "pending" : "active";
+    if (status === "active") publishedAt = new Date();
   }
 
   const oldById = new Map(oldImages.map((i) => [i.publicId, i]));
@@ -161,12 +166,14 @@ export async function updateListingAction(id: string, _prev: FormState, formData
         slug: slugify(data.title),
         description: data.description,
         price: data.price,
+        quantity: data.quantity,
         condition: data.condition,
         isNegotiable: Boolean(data.isNegotiable),
         contactPreference: data.contactPreference,
         chowdeckDelivery: Boolean(data.chowdeckDelivery),
         status,
         publishedAt,
+        soldAt: status === "sold" ? existing.soldAt : null,
         rejectionReason: status === "pending" ? null : existing.rejectionReason,
       })
       .where(eq(products.id, id));

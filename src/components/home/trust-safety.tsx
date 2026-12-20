@@ -7,7 +7,7 @@ const points = [
   { icon: BadgeCheck, title: "Student verification", body: "Sellers confirm their matric number and student ID before they can publish listings." },
   { icon: EyeOff, title: "Private by default", body: "Your phone number stays hidden. Talk in the app, share contacts only if you choose to." },
   { icon: Flag, title: "Report and block", body: "Flag suspicious listings or users in one tap. Our team reviews every report." },
-  { icon: Users, title: "Meet in public", body: "Trade at busy spots on campus during the day, and check the item before you tap \"I received it\"." },
+  { icon: Users, title: "Meet in public", body: "Trade at busy spots on campus during the day, and check the item before you tap \"I've received it\"." },
 ];
 
 export function TrustSafety() {

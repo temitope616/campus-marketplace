@@ -5,7 +5,7 @@
  */
 import "server-only";
 import { updateTag } from "next/cache";
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { commissions, messages, conversations, products, transactions } from "@/db/schema";
 import { notify, type Tx } from "@/lib/audit";
@@ -53,8 +53,6 @@ export async function releaseOrder(orderId: string, reason: "buyer_confirmed" | 
       amountKobo: order.commissionKobo,
       deliveryEarningKobo: order.deliveryEarningKobo,
     }).onConflictDoNothing();
-    if (order.productId) await tx.update(products).set({ status: "sold", soldAt: new Date() }).where(eq(products.id, order.productId));
-
     const why = reason === "buyer_confirmed" ? "The buyer confirmed they received the item." : reason === "auto" ? "No problem was reported in time, so payment was released automatically." : "Released by CampusCycle after review.";
     await notify(tx, order.sellerId, { type: "payment_success", title: `${formatKobo(order.sellerPayoutKobo)} added to your wallet`, body: why, link: "/dashboard/wallet" });
     if (order.buyerId) await notify(tx, order.buyerId, { type: "system", title: "Order completed", body: why, link: "/dashboard/orders" });
@@ -71,8 +69,17 @@ export async function refundOrder(orderId: string, by: "seller" | "admin", note?
 
     await tx.update(transactions).set({ status: "refunded", cancelledAt: new Date(), resolutionNote: note ?? null }).where(eq(transactions.id, order.id));
     await moveMoney(tx, { userId: order.buyerId, amountKobo: order.amountKobo, type: "refund", description: "Order refunded", transactionId: order.id });
-    // Put the listing back on sale.
-    if (order.productId) await tx.update(products).set({ status: "active" }).where(and(eq(products.id, order.productId), eq(products.status, "sold")));
+    // Put the pieces back in stock; a sold-out listing goes back on sale.
+    if (order.productId) {
+      await tx
+        .update(products)
+        .set({
+          quantity: sql`LEAST(${products.quantity} + ${order.quantity}, 999)`,
+          status: sql`CASE WHEN ${products.status} = 'sold' THEN 'active'::product_status ELSE ${products.status} END`,
+          soldAt: null,
+        })
+        .where(and(eq(products.id, order.productId), sql`${products.deletedAt} IS NULL`));
+    }
 
     const why = by === "seller" ? "The seller cancelled the order." : `CampusCycle refunded this order${note ? `: ${note}` : "."}`;
     await notify(tx, order.buyerId, { type: "payment_success", title: `${formatKobo(order.amountKobo)} refunded to your wallet`, body: why, link: "/dashboard/wallet" });
@@ -92,6 +99,7 @@ export async function releaseDueOrders(userId?: string) {
     .where(
       and(
         eq(transactions.status, "paid"),
+        isNotNull(transactions.sellerMarkedDeliveredAt), // never pay out for a package that was never sent
         lt(transactions.autoReleaseAt, new Date()),
         userId ? sql`(${transactions.buyerId} = ${userId} OR ${transactions.sellerId} = ${userId})` : undefined
       )

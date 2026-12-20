@@ -2,7 +2,7 @@
  * Fee calculation checks. Run: npx tsx tests/unit/fees.test.ts
  * (No test framework needed; exits with code 1 if any check fails.)
  */
-import { computeOrderFees, depositWalletCredit, estimatePaystackDepositFee, withdrawalTransferFee, type FeeSettings } from "../../src/lib/fees";
+import { cartLines, computeOrderFees, depositWalletCredit, estimatePaystackDepositFee, withdrawalTransferFee, type FeeSettings } from "../../src/lib/fees";
 
 const base: FeeSettings = {
   commissionType: "percent",
@@ -41,6 +41,23 @@ check("falls back to estimate when Paystack omits the fee", depositWalletCredit(
 check("estimate capped at ₦2,000", estimatePaystackDepositFee(100_000_000) === 200_000);
 check("no ₦100 flat fee under ₦2,500", estimatePaystackDepositFee(200_000) === 3_000);
 check("transfer fee tiers ₦10/₦25/₦50", withdrawalTransferFee(500_000) === 1_000 && withdrawalTransferFee(500_100) === 2_500 && withdrawalTransferFee(5_000_100) === 5_000);
+
+const two = computeOrderFees(2 * 1_000_000, false, base);
+check("quantity: 2 shoes at ₦10,000 cost ₦20,000", two.totalKobo === 2_000_000 && two.sellerPayoutKobo === 1_900_000);
+
+const cart = cartLines(
+  [
+    { sellerId: "A", price: 10_000, quantity: 2 },
+    { sellerId: "A", price: 5_000, quantity: 1 },
+    { sellerId: "B", price: 3_000, quantity: 3 },
+  ],
+  true,
+  base
+);
+const cartTotal = cart.reduce((s, l) => s + l.fees.totalKobo, 0);
+check("cart: delivery charged once per seller (A, B), not per item", cart[0].fees.deliveryBaseKobo === 150_000 && cart[1].fees.deliveryBaseKobo === 0 && cart[2].fees.deliveryBaseKobo === 150_000);
+check("cart: total = ₦20,000 + ₦5,000 + ₦9,000 + 2 × ₦1,700 delivery", cartTotal === 3_400_000 + 340_000);
+check("cart: meetup has no delivery fee", cartLines([{ sellerId: "A", price: 1_000, quantity: 2 }], false, base)[0].fees.totalKobo === 200_000);
 
 let threw = false;
 try {

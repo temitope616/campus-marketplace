@@ -71,6 +71,13 @@
       "when": 1797777702758,
       "tag": "0009_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797785258109,
+      "tag": "0010_quantity_cart_pin",
+      "breakpoints": true
     }
   ]
 }

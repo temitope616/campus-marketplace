@@ -122,8 +122,10 @@ type Props = { filters: ListingFilters; categories: CategoryOption[] };
 /** Sidebar on large screens. */
 export function DesktopFilters({ filters, categories }: Props) {
   return (
-    <aside className="hidden lg:block">
-      <div className="sticky top-36 rounded-xl border border-border bg-card p-5 shadow-card">
+    // Laptop/desktop only: the filter panel stays pinned under the header while the listings scroll.
+    // If the panel is taller than the screen, it scrolls on its own instead of moving with the page.
+    <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-card">
         <FilterForm filters={filters} categories={categories} />
       </div>
     </aside>

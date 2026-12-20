@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getCurrentUser } from "@/lib/session";
 import { getUnreadCounts } from "@/features/messaging/queries";
+import { getCartCount } from "@/features/cart/queries";
 import { HeaderBadges } from "./header-badges";
 import { MobileMenu } from "./mobile-menu";
 import { UserMenu } from "./user-menu";
@@ -14,7 +15,7 @@ export async function HeaderActions() {
   const headerUser = user
     ? { name: user.name, email: user.email, image: user.image, isAdmin: user.isAdmin }
     : null;
-  const counts = user ? await getUnreadCounts(user.id) : null;
+  const [counts, cart] = user ? await Promise.all([getUnreadCounts(user.id), getCartCount(user.id)]) : [null, 0];
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
@@ -35,7 +36,7 @@ export async function HeaderActions() {
           Start selling
         </Link>
       </Button>
-      {headerUser && counts && <HeaderBadges initial={counts} />}
+      {headerUser && counts && <HeaderBadges initial={counts} cart={cart} />}
       {headerUser && (
         <div className="hidden sm:block">
           <UserMenu user={headerUser} />

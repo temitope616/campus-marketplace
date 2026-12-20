@@ -273,6 +273,8 @@ export async function getFeaturedListings(limit = 4): Promise<ListingCard[]> {
 export type ListingDetail = ListingCard & {
   description: string;
   status: string;
+  /** Pieces still available to buy. */
+  quantity: number;
   categoryId: string;
   categorySlug: string;
   contactPreference: "in_app" | "in_app_and_whatsapp";
@@ -292,6 +294,7 @@ export async function getPublicListing(id: string): Promise<ListingDetail | null
       ...cardColumns,
       description: products.description,
       status: products.status,
+      quantity: products.quantity,
       categoryId: products.categoryId,
       categorySlug: categories.slug,
       contactPreference: products.contactPreference,
@@ -325,6 +328,7 @@ export async function getPublicListing(id: string): Promise<ListingDetail | null
     ...card,
     description: row.description,
     status: row.status,
+    quantity: row.quantity,
     categoryId: row.categoryId,
     categorySlug: row.categorySlug,
     contactPreference: row.contactPreference,
@@ -386,6 +390,7 @@ export type MyListing = {
   id: string;
   title: string;
   price: number;
+  quantity: number;
   status: "draft" | "pending" | "active" | "paused" | "sold" | "rejected" | "removed";
   rejectionReason: string | null;
   image: string | null;
@@ -403,6 +408,7 @@ export async function getMyListings(userId: string): Promise<MyListing[]> {
       id: products.id,
       title: products.title,
       price: products.price,
+      quantity: products.quantity,
       status: products.status,
       rejectionReason: products.rejectionReason,
       image: coverImage,
@@ -423,6 +429,7 @@ export type EditableListing = {
   title: string;
   description: string;
   price: number;
+  quantity: number;
   categoryId: string;
   condition: Condition;
   locationId: string | null;
@@ -450,6 +457,7 @@ export async function getEditableListing(userId: string, id: string): Promise<Ed
     title: row.title,
     description: row.description,
     price: row.price,
+    quantity: row.quantity,
     categoryId: row.categoryId,
     condition: row.condition,
     locationId: row.locationId,

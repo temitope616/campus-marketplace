@@ -92,6 +92,27 @@ An admin then compares the ID card, the live photo and the face taken at sign-up
 - **Every listing must be approved by an admin** before buyers can see it. This is always on and can't be switched off. A new listing goes to `pending`. Editing the title, description or photos of a live listing sends it back to `pending` for another check.
 - Verified students can list **unlimited** items. A bot guard only blocks more than 60 new listings in an hour.
 - Admins can delete any listing (with a reason the seller sees), unless it has a paid or disputed order.
+- **Quantity**: every listing has a *Quantity available* (1–999), e.g. 5 identical pairs of shoes. The price is per piece. A buyer can buy several pieces, and the total is price × quantity. Each paid order takes its pieces out of stock. At 0 the listing shows as sold. A refund puts the pieces back. The seller can change the quantity at any time in **Edit listing**; adding pieces to a sold-out listing puts it back on sale. Quantity and price changes go live without re-approval.
+
+### 2.4a Cart
+- **Add to cart** on any listing (with the chosen quantity), then pay for everything at once on `/cart`. The header shows a cart icon with the number of items.
+- The cart is never more than what's in stock. Items that sell out are flagged, and the buyer must remove them before paying.
+- Paying the cart is **all-or-nothing** in one database transaction: if any item is no longer available, nothing is charged.
+- Each cart item becomes **its own order** (one per listing), so each seller is paid separately when their buyer confirms.
+- With delivery, the delivery fee is charged **once per seller**, since one rider carries all of that seller's items (`cartLines()` in [src/lib/fees.ts](../src/lib/fees.ts), used by both the page and the server so the total shown is the total charged).
+
+### 2.4b Transaction PIN
+- A **4-digit PIN** is required before money leaves the wallet: paying at checkout, paying the cart, and withdrawing to a bank.
+- If a user has no PIN yet, the payment window first asks them to create one. Easy PINs (1234, 0000, 1111 …) are refused.
+- **Stored encrypted (hashed)**: only a salted `scrypt` hash is saved in `transaction_pins` (separate from profiles). Nobody, including CampusCycle staff, can read a PIN, even with a copy of the database.
+- **5 wrong attempts lock the PIN for 30 minutes.** No money moves on a wrong PIN.
+- **Change** in Settings → Transaction PIN (needs the current PIN).
+- **Forgot PIN**: Settings → "Forgot PIN? Reset by email". A one-time link is emailed to the account address. The new PIN can **only** be set from that link (`/dashboard/settings/reset-pin?token=…`), never inside the app without it. The link expires after 30 minutes, works once, and is stored only as a SHA-256 hash. Code: [src/lib/pin.ts](../src/lib/pin.ts), [src/features/wallet/pin-actions.ts](../src/features/wallet/pin-actions.ts).
+
+### 2.4c "Sent out" before "Received"
+- After payment, the **seller** taps **"I've sent the package out"** once the item has left their hands (given to the Chowdeck rider, or handed over at the meetup).
+- Only **after** that can the **buyer** see and tap **"I've received it"**, which releases the money to the seller. The server enforces this too, not just the screen.
+- The auto-release clock (admin-set days, default 7) starts only when the seller marks the package as sent. An order that was never sent is never paid out automatically. The buyer can still report a problem at any time, and the seller can cancel and refund.
 
 ### 2.5 Delivery is the buyer's choice
 - Every listing supports both options. The **buyer** chooses at checkout:
@@ -121,21 +142,23 @@ The fee logic lives in one file, [src/lib/fees.ts](../src/lib/fees.ts) (`deposit
 1. **Sign up** at `/register` (all fields in §2.2) → confirm email via the link.
 2. **Turn on phone notifications** (dashboard banner or Settings).
 3. **Browse** `/marketplace`: search, filter by category, condition and price, sort.
-4. Open a listing → **Message the seller** or **Make an offer**.
+4. Open a listing → see how many are available, pick a quantity → **Buy now**, **Add to cart**, **Message the seller** or **Make an offer**.
 5. **Top up the wallet** at `/dashboard/wallet` with Paystack (card, bank, USSD or transfer).
-6. **Checkout** `/checkout/[id]`: choose **meetup or delivery**, review the summary, and pay from the wallet. The money is now held in escrow.
-7. Receive the item → **Orders → "I received it"**. The money is released to the seller. If there's a problem, **report it**: the money stays on hold while an admin decides. With no response, the money is released automatically after the admin-set number of days (default 7).
+6. **Checkout** `/checkout/[id]` (one item, any quantity) or **`/cart`** (several items): choose **meetup or delivery**, review the summary, and pay from the wallet with the **transaction PIN**. The money is now held in escrow.
+7. Wait for the seller to tap **"I've sent the package out"** (the order shows "Waiting for seller", then "On its way").
+8. Receive the item → **Orders → "I've received it"**. The money is released to the seller. If there's a problem, **report it**: the money stays on hold while an admin decides. With no response, the money is released automatically the admin-set number of days (default 7) after the seller sent it.
 
 ### 3.2 Seller
 1. Sign up → **Profile → Student verification**: matric number + ID card + live photo.
 2. Wait for admin approval. You get a notification and push alert.
-3. **Sell** at `/sell`: photos (required), title, description, price, condition, category, meet-up spot, contact preference → Submit. It waits for admin approval.
-4. Once approved it's live. Chat with buyers and accept or decline offers.
-5. When paid, arrange the meetup or book a Chowdeck rider to the buyer's address (shown in the order).
-6. After the buyer confirms, the money (minus commission, plus delivery fee if any) lands in the wallet → **Withdraw** to a bank account (Paystack transfer fee only).
+3. **Sell** at `/sell`: photos (required), title, description, price (per piece), **quantity available**, condition, category, meet-up spot, contact preference → Submit. It waits for admin approval.
+4. Once approved it's live. Chat with buyers and accept or decline offers. Change price or quantity any time in **Edit listing**.
+5. When paid, arrange the meetup or book a Chowdeck rider to the buyer's address (shown in the order). Then tap **"I've sent the package out"**.
+6. After the buyer confirms, the money (minus commission, plus delivery fee if any) lands in the wallet → **Withdraw** to a bank account with your PIN (Paystack transfer fee only).
 
 ### 3.3 Account settings (`/dashboard/settings`)
 - Delivery address (edit any time)
+- Transaction PIN: create, change, or reset by email link
 - Phone notifications on/off for this device
 - Email notification preference
 - Change password
@@ -211,17 +234,21 @@ All amounts are stored as whole **kobo** (integers) to avoid rounding errors. Ev
 3. `fulfilDeposit()` re-verifies the transaction with Paystack, checks the amount, locks the row and credits the wallet **exactly once** (whichever of the two arrives first) with amount − Paystack's real `fees`. That credit is saved in `payments.wallet_credit_kobo`.
 4. **Safety net**: each time the wallet page opens, `reconcilePendingDeposits()` asks Paystack about the user's pending top-ups from the last 7 days and credits any that succeeded, so a missed webhook or redirect can never leave money uncredited. The Paystack return link uses the address the user paid from, not an env variable.
 
-**Purchase (escrow)**
-1. Checkout locks the listing row (`SELECT … FOR UPDATE`) so two buyers can't buy the same item.
-2. The buyer's wallet is debited → `transactions` row with status `paid` → the listing becomes `sold` (hidden).
-3. Buyer confirms → `releaseOrder()` pays the seller (item − commission + delivery base) and records the platform's commission in `commissions`.
-4. Dispute → admin chooses release or refund. Auto-release after N days runs when orders pages are opened (no cron needed).
+**Purchase (escrow)**: `placeOrder()` in [src/features/orders/actions.ts](../src/features/orders/actions.ts), used by both Buy now and the cart
+1. The transaction PIN is checked first. A wrong PIN means nothing is charged.
+2. In one database transaction, the listing row is locked (`SELECT … FOR UPDATE`) and its `quantity` checked, so two buyers can never take the same last piece.
+3. The buyer's wallet is debited → `transactions` row (status `paid`, with `quantity`) → `products.quantity` goes down. At 0, the listing becomes `sold` (hidden). The cart is emptied.
+4. The seller taps "I've sent the package out" → `seller_marked_delivered_at` is set and the auto-release date starts.
+5. The buyer confirms (only possible after step 4) → `releaseOrder()` pays the seller (item − commission + delivery base) and records the platform's commission in `commissions`.
+6. Dispute → admin chooses release or refund. A refund puts the pieces back in stock. Auto-release after N days runs when orders pages are opened (no cron needed), only for orders that were sent.
 
 **Withdrawal**
-1. The user saves a bank account (name confirmed by Paystack) → requests an amount.
+1. The user saves a bank account (name confirmed by Paystack) → enters an amount → enters the PIN.
 2. The wallet is debited immediately; the `withdrawals` row stores the amount and `fee_kobo` (Paystack transfer fee).
 3. Admin approves (or it's automatic if approval is off) → Paystack transfer of **amount − fee**.
 4. Failure → the full amount goes back to the wallet automatically.
+
+**Testing withdrawals with Paystack test keys.** Paystack test mode allows only **3 real bank-account lookups per day**, and won't create transfer recipients for real accounts. So while the site runs on `sk_test_` keys, the bank list shows **"Paystack Test Bank (test mode only)"** (code `001`), which accepts any 10-digit number (e.g. `0123456789` → "TEST ACCOUNT 0123456789"). Withdrawals to it are completed as a simulated transfer (`transfer_code = TEST-SIMULATED`) after admin approval. With live keys, this option disappears and every withdrawal is a real Paystack transfer. A test bank account saved earlier is refused in live mode.
 
 ---
 
@@ -318,17 +345,17 @@ tests/unit/fees.test.ts    Fee calculation tests
 
 ## 10. Database
 
-30 tables in Neon PostgreSQL, grouped by area:
+32 tables in Neon PostgreSQL, grouped by area:
 
 | Area | Tables |
 |---|---|
 | Auth (Better Auth) | `user`, `session`, `account`, `verification`, `rate_limit` |
 | Accounts | `universities`, `campus_locations`, `profiles`, `student_verifications` |
-| Listings | `categories`, `products`, `product_images`, `favourites` |
+| Listings | `categories`, `products`, `product_images`, `favourites`, `cart_items` |
 | Messaging | `conversations`, `messages`, `blocks`, `notifications`, `push_subscriptions` |
 | Moderation | `reports`, `admin_audit_logs`, `platform_settings`, `app_rate_limits` |
 | Payments | `transactions` (escrow orders), `payments`, `commissions`, `featured_packages`, `featured_listings` |
-| Wallet | `wallets`, `wallet_entries` (ledger), `withdrawals` |
+| Wallet | `wallets`, `wallet_entries` (ledger), `withdrawals`, `transaction_pins` |
 
 Important columns added recently:
 
@@ -340,6 +367,11 @@ Important columns added recently:
 | `student_verifications.selfie_public_id` | Private id of the live photo (deleted after review) |
 | `withdrawals.fee_kobo` | Paystack transfer fee taken from the withdrawal |
 | `push_subscriptions.*` | One row per device with notifications on (`endpoint`, `p256dh`, `auth`) |
+| `products.quantity` | Pieces still available (0–999); 0 = sold out |
+| `transactions.quantity` | Pieces bought in the order (item amount = unit price × quantity) |
+| `transactions.seller_marked_delivered_at` | When the seller tapped "I've sent the package out"; the buyer can confirm only after this |
+| `cart_items.*` | A buyer's cart: (`user_id`, `product_id`) → `quantity` |
+| `transaction_pins.*` | `pin_hash` (salted scrypt, never the PIN), `failed_attempts`, `locked_until`, `reset_code_hash` (SHA-256 of the emailed link token), `reset_expires_at` |
 
 Database-level protections: `CHECK` constraints (prices, non-negative balances, photo positions), unique matric number, one pending verification per user, generated full-text search column, an append-only trigger on `admin_audit_logs`, and foreign keys that keep money records (`RESTRICT`).
 
@@ -353,6 +385,7 @@ Database-level protections: `CHECK` constraints (prices, non-negative balances, 
 - **Rate limits** on sign-up, login, uploads, chat, orders, deposits, withdrawals and listing creation.
 - **Private documents**: ID cards, live photos and sign-up faces are Cloudinary *authenticated* assets. They're viewable only through signed links that expire in 10 minutes and are shown only to admins. ID card and live photo are deleted after review.
 - **Payments**: the webhook signature is verified, amounts are re-verified with Paystack, and wallets are credited once (row lock + `fulfilled_at`).
+- **Transaction PIN** before every payment and withdrawal. It's stored as a salted scrypt hash, locks after 5 wrong tries, and can only be reset through a one-time emailed link.
 - **Secrets** stay in environment variables, never in code. Only `NEXT_PUBLIC_*` values (Cloudinary cloud name, Paystack public key, VAPID public key) reach the browser.
 - **Audit log** of all admin actions, protected from edits by a database trigger.
 - **Privacy**: WhatsApp numbers, addresses and matric numbers are never shown publicly. Addresses are shared only with the seller of an order the buyer chose delivery for.
@@ -418,6 +451,7 @@ Without SMTP settings, confirmation links are printed in the terminal instead of
 | 0007 | student_verification_methods | WhatsApp, sign-up face, verification selfie |
 | 0008 | address_and_withdrawal_fee | `profiles.address`, `withdrawals.fee_kobo`, other campuses turned off |
 | 0009 | push_subscriptions | Web push devices |
+| 0010 | quantity_cart_pin | `products.quantity`, `transactions.quantity`, `cart_items`, `transaction_pins` |
 
 To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --name <what>` → review the SQL → `npx drizzle-kit migrate`.
 
@@ -426,6 +460,8 @@ To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --nam
 - `npm run typecheck`, `npm run lint` and `npm run build` must pass before pushing.
 - `npm test`: unit tests for the fee maths.
 - End-to-end checks were run with Playwright (Microsoft Edge) against the dev server for: sign-up with address and face, address update, ID-card-only verification form, buyer delivery choice with pre-filled address, admin verification workspace (phone + desktop, photo viewer, approve), admin user delete, manifest and service worker, and a real push subscription accepted by the push service (HTTP 201).
+- Cart / quantity / PIN / sent-received / withdrawal run (all passed): listing shows stock; quantity picker; add to cart and badge count; cart total; weak PIN refused; PIN saved only as a hash; wrong PIN refused with no money moved; cart creates one order per item; stock goes down and sold-out items are hidden; buyer can't confirm before "sent"; seller marks sent; buyer confirms and seller is paid; Buy now with quantity 3; seller restocks by editing the quantity; refund restores stock; test-bank withdrawal with PIN and admin approval; PIN change; reset by email link (bad link refused, link works once).
+- Desktop marketplace filter: on a 1366×768 laptop the filter panel stays pinned under the header while 1,500px of listings scroll.
 - Paystack test card: `4084 0840 8408 4081`, expiry `12/30`, CVV `408`, PIN `0000`, OTP `123456`.
 
 ## 17. Maintenance tasks
@@ -453,12 +489,17 @@ To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --nam
 | Can't delete a user | They have a wallet balance, an open order or a pending withdrawal; settle it or ban instead |
 | "Delivery Status Notification (Failure)" emails in the admin Gmail | An email was sent to an address that doesn't exist. Test addresses (`@example.com`, `.test`, `.invalid`) are now skipped automatically by `sendEmail()` in `src/lib/email.ts`. |
 | Top-up successful on Paystack but wallet balance unchanged | Webhook missing/wrong in Paystack settings, or the return link went to the wrong site. Opening the Wallet page now re-checks pending top-ups with Paystack and credits them. |
+| Withdrawal can't save a bank account in test mode ("daily limit of 3 live bank resolves") | Paystack test-mode limit. Choose **Paystack Test Bank (test mode only)** with any 10-digit number. |
+| Withdrawal requested but not sent | "Require approval" is on: approve it in Admin → Withdrawals |
+| "Too many wrong PINs" | Wait 30 minutes, or Settings → Transaction PIN → Forgot PIN? Reset by email |
+| Buyer can't see "I've received it" | The seller hasn't tapped "I've sent the package out" yet; that's intentional |
 | Build error about `new Date()` in a component | Cache Components rule: move it into a `"use cache"` function or behind Suspense |
 
 ## 19. Change history
 
 | Date | Change |
 |---|---|
+| Dec 2026 | Quantity per listing (price × quantity, stock tracking, restock by editing); cart with one-step payment; 4-digit transaction PIN (hashed, lockout, email-link reset) for payments and withdrawals; seller "I've sent the package out" before buyer "I've received it"; withdrawals testable in Paystack test mode (test bank 001); desktop marketplace filter stays pinned while listings scroll. |
 | Dec 2026 | Wallet page credits any successful top-up the webhook missed; Paystack return link follows the real site address. |
 | Dec 2026 | Wallet and Orders added to the header and phone menus. Top-ups charge exactly the typed amount, with Paystack's real fee deducted; no fee figures shown in advance. |
 | Dec 2026 | Ojo campus only; address required at sign-up and editable in Settings; buyer chooses delivery or meetup on every listing with the saved address pre-filled; deposits and withdrawals charge only Paystack's fee; listing approval always required; verification reduced to ID card + live photo; redesigned admin verification workspace; full user details and delete in admin; phone/laptop push notifications (incl. chat replies and admin alerts); home-screen install (manifest + icons). |

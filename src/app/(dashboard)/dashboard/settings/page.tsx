@@ -6,11 +6,14 @@ import { ChangePasswordForm } from "./change-password-form";
 import { DeletionCard } from "./deletion-card";
 import { NotificationPrefsForm } from "./notification-prefs-form";
 import { PushToggle } from "@/components/shared/push-toggle";
+import { hasPin } from "@/lib/pin";
+import { PinSettings } from "./pin-settings";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser("/dashboard/settings");
+  const pinSet = await hasPin(user.id);
 
   return (
     <>
@@ -19,6 +22,12 @@ export default async function SettingsPage() {
         <SectionCard title="Delivery address" description={user.profile.address ? "When you choose Chowdeck delivery, the rider brings your item here." : "Add your address so deliveries can reach you."}>
           <div id="address" className="scroll-mt-24">
             <AddressForm address={user.profile.address} />
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Transaction PIN" description="Asked for before you pay from your wallet or withdraw to your bank.">
+          <div id="pin" className="scroll-mt-24">
+            <PinSettings hasPin={pinSet} />
           </div>
         </SectionCard>
 

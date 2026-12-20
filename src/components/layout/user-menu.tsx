@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, LogOut, Package, Settings, Shield, UserRound, Wallet } from "lucide-react";
+import { LayoutDashboard, LogOut, Package, Settings, Shield, ShoppingCart, UserRound, Wallet } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,11 @@ export function UserMenu({ user }: { user: HeaderUser }) {
         <DropdownMenuItem asChild>
           <Link href="/dashboard/wallet">
             <Wallet /> Wallet
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/cart">
+            <ShoppingCart /> Cart
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

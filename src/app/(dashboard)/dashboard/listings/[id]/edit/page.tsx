@@ -21,17 +21,13 @@ export default async function EditListingPage({ params }: PageProps<"/dashboard/
     getPlatformSettings(),
   ]);
   if (!listing) notFound();
-  if (listing.status === "sold") {
-    return <PageHeader title="This item is sold" description="Sold listings can't be edited. List a new item instead." />;
-  }
-
-  const live = ["active", "paused", "pending"].includes(listing.status);
+  const live = ["active", "paused", "pending", "sold"].includes(listing.status);
 
   return (
     <>
       <PageHeader
         title="Edit listing"
-        description={listing.status === "rejected" ? "Fix what our team mentioned, then resubmit." : "Update the details and save."}
+        description={listing.status === "rejected" ? "Fix what our team mentioned, then resubmit." : listing.status === "sold" ? "Sold out. Add more pieces in Quantity to put it back on sale." : "Update the details and save."}
       />
       <ListingForm
         mode={live ? "edit-live" : "edit-draft"}
@@ -45,6 +41,7 @@ export default async function EditListingPage({ params }: PageProps<"/dashboard/
           title: listing.title,
           description: listing.description,
           price: String(listing.price),
+          quantity: String(Math.max(1, listing.quantity)),
           categoryId: listing.categoryId,
           condition: listing.condition,
           locationId: listing.locationId ?? "",

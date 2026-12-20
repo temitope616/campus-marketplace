@@ -48,6 +48,8 @@ export const transactions = pgTable(
     productId: uuid().references(() => products.id, { onDelete: "set null" }),
     buyerId: text().references(() => user.id, { onDelete: "set null" }),
     sellerId: text().references(() => user.id, { onDelete: "set null" }),
+    /** Pieces bought in this order (item amount = unit price × quantity). */
+    quantity: integer().notNull().default(1),
     /** Total the buyer paid (item + delivery). */
     amountKobo: integer().notNull(),
     itemAmountKobo: integer().notNull().default(0),
@@ -63,6 +65,7 @@ export const transactions = pgTable(
     deliveryAddress: text(),
     deliveryPhone: text(),
     status: transactionStatus().notNull().default("initiated"),
+    /** Seller tapped "I've sent the package out". Only then can the buyer confirm receipt. */
     sellerMarkedDeliveredAt: timestamp({ withTimezone: true }),
     autoReleaseAt: timestamp({ withTimezone: true }),
     completedAt: timestamp({ withTimezone: true }),
@@ -77,6 +80,7 @@ export const transactions = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    check("transactions_quantity_positive", sql`${t.quantity} >= 1`),
     check("transactions_amount_positive", sql`${t.amountKobo} > 0`),
     check("transactions_amounts_balance", sql`${t.amountKobo} = ${t.itemAmountKobo} + ${t.deliveryBaseKobo} + ${t.deliveryEarningKobo}`),
     check("transactions_payout_balance", sql`${t.sellerPayoutKobo} = ${t.itemAmountKobo} - ${t.commissionKobo} + ${t.deliveryBaseKobo}`),

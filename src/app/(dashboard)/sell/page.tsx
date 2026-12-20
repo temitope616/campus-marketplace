@@ -63,6 +63,7 @@ export default async function SellPage() {
           title: "",
           description: "",
           price: "",
+          quantity: "1",
           categoryId: "",
           condition: "",
           locationId: "",

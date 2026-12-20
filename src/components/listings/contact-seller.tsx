@@ -11,6 +11,7 @@ import { getWhatsappLinkAction } from "@/features/listings/contact-actions";
 import { recordViewAction } from "@/features/listings/actions";
 import { startConversationAction } from "@/features/messaging/actions";
 import { WhatsAppIcon } from "./share-button";
+import { BuyBox } from "./buy-box";
 
 const quickMessages = ["Hi, is this still available?", "Can I come and see it today?", "What's your last price?", "Does it have any faults?"];
 
@@ -22,7 +23,11 @@ export function ContactSeller({
   loggedIn,
   negotiable,
   securePay = false,
+  price = 0,
+  available = 1,
 }: {
+  price?: number;
+  available?: number;
   productId: string;
   title: string;
   whatsapp: boolean;
@@ -61,13 +66,7 @@ export function ContactSeller({
 
   return (
     <div className="space-y-2">
-      {securePay && (
-        <Button asChild className="h-12 w-full text-[0.9375rem]">
-          <Link href={`/checkout/${productId}`}>
-            <ShieldCheck data-icon="inline-start" /> Buy securely
-          </Link>
-        </Button>
-      )}
+      {securePay && <BuyBox productId={productId} price={price} available={available} loggedIn={loggedIn} />}
       {conversationId ? (
         <Button asChild variant={securePay ? "outline" : "default"} className="h-12 w-full text-[0.9375rem]">
           <Link href={`/dashboard/messages/${conversationId}`}>

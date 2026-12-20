@@ -24,8 +24,9 @@ export default function HowItWorksPage() {
         <ul>
           <li>Search or browse by category, price and condition. Save items with the heart to watch their price.</li>
           <li>Message the seller or make an offer — your phone number stays private.</li>
-          <li>Top up your wallet and pay through CampusCycle. Choose to meet on campus or get it delivered by Chowdeck.</li>
-          <li>Check the item, then tap &quot;I received it&quot;. If something is wrong, open a dispute and we hold the money while we look into it.</li>
+          <li>Buy one piece or several, or add items from different sellers to your cart and pay for them together.</li>
+          <li>Top up your wallet and pay through CampusCycle with your 4-digit transaction PIN. Choose to meet on campus or get it delivered by Chowdeck.</li>
+          <li>The seller taps &quot;I&apos;ve sent the package out&quot;. When it reaches you, check the item, then tap &quot;I&apos;ve received it&quot;. If something is wrong, open a dispute and we hold the money while we look into it.</li>
         </ul>
       </section>
       <section>

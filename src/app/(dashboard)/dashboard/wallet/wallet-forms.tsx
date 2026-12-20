@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ditherBurst } from "@/components/fx/dither-burst";
 import { confirmDepositAction, getBanksAction, lookupAccountAction, requestWithdrawalAction, saveBankAccountAction, startDepositAction } from "@/features/wallet/actions";
 import { formatKobo, formatNaira } from "@/lib/money";
+import { PinDialog } from "@/components/shared/pin-dialog";
 
 const input = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring focus:ring-3 focus:ring-ring/15";
 
@@ -148,10 +149,10 @@ export function BankAccountForm({ disabled }: { disabled: boolean }) {
   );
 }
 
-export function WithdrawForm({ disabled, balanceKobo }: { disabled: boolean; balanceKobo: number }) {
+export function WithdrawForm({ disabled, balanceKobo, hasPin }: { disabled: boolean; balanceKobo: number; hasPin: boolean }) {
   const router = useRouter();
   const [amount, setAmount] = useState("");
-  const [pending, start] = useTransition();
+  const [askPin, setAskPin] = useState(false);
   const naira = toNaira(amount);
 
   return (
@@ -159,16 +160,27 @@ export function WithdrawForm({ disabled, balanceKobo }: { disabled: boolean; bal
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        start(async () => {
-          const res = await requestWithdrawalAction(naira);
-          if (res.ok) {
-            toast.success(res.message);
-            setAmount("");
-            router.refresh();
-          } else toast.error(res.error);
-        });
+        if (naira * 100 > balanceKobo) return toast.error("You don't have that much in your wallet.");
+        setAskPin(true);
       }}
     >
+      <PinDialog
+        open={askPin}
+        onOpenChange={setAskPin}
+        hasPin={hasPin}
+        title={`Withdraw ${formatNaira(naira)}`}
+        description="Enter your 4-digit transaction PIN to send this money to your bank account."
+        confirmLabel="Withdraw"
+        onSubmit={async (pin) => {
+          const res = await requestWithdrawalAction(naira, pin);
+          if (!res.ok) return res;
+          setAskPin(false);
+          toast.success(res.message);
+          setAmount("");
+          router.refresh();
+          return res;
+        }}
+      />
       <div className="flex gap-2">
         <div className="relative flex-1">
           <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">₦</span>
@@ -179,8 +191,7 @@ export function WithdrawForm({ disabled, balanceKobo }: { disabled: boolean; bal
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">Paystack&apos;s bank transfer fee is deducted from the withdrawal; CampusCycle adds no fee.</p>
-      <Button type="submit" className="w-full" disabled={disabled || pending || naira <= 0}>
-        {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
+      <Button type="submit" className="w-full" disabled={disabled || naira <= 0}>
         Withdraw
       </Button>
     </form>

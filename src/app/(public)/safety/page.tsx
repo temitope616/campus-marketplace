@@ -18,7 +18,7 @@ export default function SafetyPage() {
         <h2>Paying</h2>
         <ul>
           <li>
-            <strong>Safest:</strong> {paymentRules.secure} Only tap &quot;I received it&quot; after you&apos;ve checked the item works.
+            <strong>Safest:</strong> {paymentRules.secure} Only tap &quot;I&apos;ve received it&quot; after you&apos;ve checked the item works.
           </li>
           <li>{paymentRules.inPerson}</li>
           <li>Never send money outside CampusCycle to someone you haven&apos;t met, even for &quot;delivery&quot; or &quot;to hold the item&quot;.</li>

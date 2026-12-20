@@ -7,6 +7,7 @@ import { conversations, messages, products, wallets } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { readSettings } from "@/features/settings/queries";
+import { hasPin } from "@/lib/pin";
 import { requireUser } from "@/lib/session";
 import { CheckoutForm } from "./checkout-form";
 
@@ -19,13 +20,13 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   if (!/^[0-9a-f-]{36}$/i.test(productId)) notFound();
 
   const [product] = await db
-    .select({ id: products.id, title: products.title, price: products.price, status: products.status, sellerId: products.sellerId, chowdeck: products.chowdeckDelivery })
+    .select({ id: products.id, title: products.title, price: products.price, status: products.status, sellerId: products.sellerId, chowdeck: products.chowdeckDelivery, stock: products.quantity })
     .from(products)
     .where(and(eq(products.id, productId), isNull(products.deletedAt)));
   if (!product) notFound();
 
   const settings = await readSettings();
-  if (!settings.marketplacePaymentsEnabled || product.status !== "active" || product.sellerId === user.id) {
+  if (!settings.marketplacePaymentsEnabled || product.status !== "active" || product.stock < 1 || product.sellerId === user.id) {
     return (
       <div className="mx-auto max-w-md py-12 text-center">
         <h1 className="text-2xl font-semibold">Can&apos;t check out</h1>
@@ -52,12 +53,17 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   }
 
   const [wallet] = await db.select({ balance: wallets.balanceKobo }).from(wallets).where(eq(wallets.userId, user.id));
+  const askedQty = Number(typeof sp.qty === "string" ? sp.qty : 1);
+  const quantity = Number.isInteger(askedQty) ? Math.min(Math.max(askedQty, 1), product.stock) : 1;
+  const pinSet = await hasPin(user.id);
 
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Secure checkout" description="Your money is held safely until you confirm you received the item." />
       <CheckoutForm
-        product={{ id: product.id, title: product.title, priceNaira: price, chowdeck: product.chowdeck, listPrice: product.price }}
+        product={{ id: product.id, title: product.title, priceNaira: price, chowdeck: product.chowdeck, listPrice: product.price, stock: product.stock }}
+        initialQuantity={quantity}
+        hasPin={pinSet}
         offerId={offerId}
         savedAddress={user.profile.address ?? ""}
         savedPhone={user.profile.whatsappNumber ?? user.profile.phone ?? ""}

@@ -66,3 +66,18 @@ export function resetPasswordEmail(name: string, url: string) {
     text: `Reset your CampusCycle password: ${url}\n\nThis link expires in 1 hour. If you didn't ask for this, ignore this email.`,
   };
 }
+
+export function resetPinEmail(name: string, url: string) {
+  const first = escapeHtml(name.split(" ")[0] || "there");
+  return {
+    subject: "Reset your CampusCycle transaction PIN",
+    html: layout({
+      heading: `Reset your transaction PIN, ${first}`,
+      body: "We received a request to reset the PIN you use to pay and withdraw on CampusCycle. Click below to choose a new PIN.",
+      ctaLabel: "Choose a new PIN",
+      ctaUrl: url,
+      footnote: "This link expires in 30 minutes and works once. If you didn't ask for this, ignore this email and consider changing your password — your PIN won't change.",
+    }),
+    text: `Reset your CampusCycle transaction PIN: ${url}\n\nThis link expires in 30 minutes and works once. If you didn't ask for this, ignore this email.`,
+  };
+}

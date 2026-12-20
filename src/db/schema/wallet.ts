@@ -73,3 +73,25 @@ export const walletEntries = pgTable(
   },
   (t) => [index().on(t.userId, t.createdAt.desc())]
 );
+
+/**
+ * Transaction PIN (4 digits) required to pay from the wallet and to withdraw.
+ * Only a salted scrypt hash is stored, never the PIN. Kept apart from profiles so the
+ * hash is never loaded with ordinary profile data. Reset codes are emailed and also hashed.
+ */
+export const transactionPins = pgTable("transaction_pins", {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  pinHash: text().notNull(),
+  failedAttempts: integer().notNull().default(0),
+  lockedUntil: timestamp({ withTimezone: true }),
+  resetCodeHash: text(),
+  resetExpiresAt: timestamp({ withTimezone: true }),
+  resetAttempts: integer().notNull().default(0),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});

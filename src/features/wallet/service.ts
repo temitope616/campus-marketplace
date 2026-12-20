@@ -5,7 +5,7 @@ import { payments, withdrawals } from "@/db/schema";
 import { notify } from "@/lib/audit";
 import { depositWalletCredit } from "@/lib/fees";
 import { formatKobo } from "@/lib/money";
-import { initiateTransfer, verifyTransaction, PaystackError } from "@/lib/paystack";
+import { initiateTransfer, isPaystackTestMode, TEST_RECIPIENT_PREFIX, verifyTransaction, PaystackError } from "@/lib/paystack";
 import { moveMoney } from "./ledger";
 
 /**
@@ -67,6 +67,17 @@ export async function sendWithdrawal(withdrawalId: string): Promise<{ ok: boolea
     .where(and(eq(withdrawals.id, w.id), eq(withdrawals.status, "pending")))
     .returning({ id: withdrawals.id });
   if (claimed.length === 0) return { ok: false, error: "Already being processed." };
+
+  // Test mode + simulated test bank account: no real transfer is possible, so complete it as a simulation.
+  if (w.recipientCode.startsWith(TEST_RECIPIENT_PREFIX)) {
+    if (!isPaystackTestMode()) {
+      await settleWithdrawal(w.reference, "failed", "This is a test bank account. Add your real bank account.");
+      return { ok: false, error: "This is a test bank account. Add your real bank account." };
+    }
+    await db.update(withdrawals).set({ transferCode: "TEST-SIMULATED" }).where(eq(withdrawals.id, w.id));
+    await settleWithdrawal(w.reference, "success");
+    return { ok: true };
+  }
 
   try {
     const transfer = await initiateTransfer({ amountKobo: w.amountKobo - w.feeKobo, recipient: w.recipientCode, reference: w.reference, reason: "CampusCycle wallet withdrawal" });

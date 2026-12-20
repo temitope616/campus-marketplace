@@ -9,6 +9,7 @@ const seller = aliasedTable(user, "seller_user");
 const orderColumns = {
   id: transactions.id,
   status: transactions.status,
+  quantity: transactions.quantity,
   amountKobo: transactions.amountKobo,
   itemAmountKobo: transactions.itemAmountKobo,
   deliveryMethod: transactions.deliveryMethod,

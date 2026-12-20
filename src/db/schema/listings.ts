@@ -60,6 +60,8 @@ export const products = pgTable(
     description: text().notNull(),
     /** Whole naira. */
     price: integer().notNull(),
+    /** How many identical pieces the seller has. Goes down as orders are paid; 0 = sold out. */
+    quantity: integer().notNull().default(1),
     condition: productCondition().notNull(),
     isNegotiable: boolean().notNull().default(false),
     contactPreference: contactPreference().notNull().default("in_app"),
@@ -87,6 +89,7 @@ export const products = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    check("products_quantity_range", sql`${t.quantity} BETWEEN 0 AND 999`),
     check("products_price_range", sql`${t.price} > 0 AND ${t.price} <= 50000000`),
     check("products_title_length", sql`char_length(${t.title}) BETWEEN 3 AND 100`),
     check("products_description_length", sql`char_length(${t.description}) BETWEEN 10 AND 5000`),
@@ -134,4 +137,20 @@ export const favourites = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.productId] }), index().on(t.productId)]
+);
+
+/** A buyer's shopping cart: one row per listing, with how many pieces they want. */
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    productId: uuid()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    quantity: integer().notNull().default(1),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.productId] }), check("cart_items_quantity_range", sql`${t.quantity} BETWEEN 1 AND 999`)]
 );

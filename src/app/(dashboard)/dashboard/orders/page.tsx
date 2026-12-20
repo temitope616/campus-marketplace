@@ -67,8 +67,14 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
       ) : (
         <ul className="space-y-3">
           {list.map((o) => {
-            const s = statusLabel[o.status] ?? statusLabel.initiated;
             const isBuyer = o.buyerId === user.id;
+            const sent = Boolean(o.sellerMarkedDeliveredAt);
+            const s =
+              o.status === "paid"
+                ? sent
+                  ? { text: isBuyer ? "On its way" : "Sent · awaiting buyer", style: "bg-brand-tint text-accent-foreground" }
+                  : { text: isBuyer ? "Waiting for seller" : "Send the package", style: "bg-warning-tint text-warning" }
+                : (statusLabel[o.status] ?? statusLabel.initiated);
             return (
               <li key={o.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
                 <div className="flex gap-3">
@@ -77,7 +83,10 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                   </Link>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-medium">{o.productTitle ?? "Deleted listing"}</p>
+                      <p className="truncate text-sm font-medium">
+                        {o.quantity > 1 && <span className="mr-1 text-primary tabular">{o.quantity} ×</span>}
+                        {o.productTitle ?? "Deleted listing"}
+                      </p>
                       <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold", s.style)}>{s.text}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -124,8 +133,19 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                 )}
                 {o.disputeReason && <p className="mt-3 rounded-lg bg-destructive/8 px-3 py-2 text-xs text-destructive">Problem reported: {o.disputeReason}</p>}
                 {o.resolutionNote && <p className="mt-2 text-xs text-muted-foreground">CampusCycle note: {o.resolutionNote}</p>}
-                {o.status === "paid" && isBuyer && o.sellerMarkedDeliveredAt && (
-                  <p className="mt-3 text-xs font-medium text-primary">The seller says this was delivered. Please confirm if you have it.</p>
+                {o.status === "paid" && isBuyer && (
+                  <p className={cn("mt-3 text-xs font-medium", sent ? "text-primary" : "text-muted-foreground")}>
+                    {sent
+                      ? "The seller has sent your package out. Once you have it and it's as described, tap “I've received it” to release payment."
+                      : "Your money is held safely. You'll be able to confirm receipt once the seller marks the package as sent."}
+                  </p>
+                )}
+                {o.status === "paid" && !isBuyer && (
+                  <p className="mt-3 text-xs font-medium text-muted-foreground">
+                    {sent
+                      ? "Waiting for the buyer to confirm they received it. You're paid as soon as they do."
+                      : "Hand the item over (or give it to the Chowdeck rider), then tap “I've sent the package out”."}
+                  </p>
                 )}
 
                 {o.status === "paid" && <OrderActions orderId={o.id} role={isBuyer ? "buyer" : "seller"} delivered={Boolean(o.sellerMarkedDeliveredAt)} />}

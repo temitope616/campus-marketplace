@@ -83,3 +83,17 @@ export function withdrawalTransferFee(amountKobo: number): number {
   if (amountKobo <= 5_000_000) return 2_500;
   return 5_000;
 }
+
+/**
+ * Prices a cart: one order per listing (unit price × quantity). With delivery, the delivery fee
+ * is charged once per seller (on that seller's first item), since one rider carries their items.
+ * Used by both the cart page and the server, so the total shown is the total charged.
+ */
+export function cartLines<T extends { sellerId: string; price: number; quantity: number }>(rows: T[], withDelivery: boolean, s: FeeSettings): (T & { fees: OrderFees })[] {
+  const charged = new Set<string>();
+  return rows.map((r) => {
+    const delivery = withDelivery && !charged.has(r.sellerId);
+    if (delivery) charged.add(r.sellerId);
+    return { ...r, fees: computeOrderFees(r.price * 100 * r.quantity, delivery, s) };
+  });
+}

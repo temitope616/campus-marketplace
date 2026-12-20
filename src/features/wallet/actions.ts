@@ -14,12 +14,16 @@ import {
   createTransferRecipient,
   initializeTransaction,
   isPaystackConfigured,
+  isPaystackTestMode,
   listBanks,
   newReference,
   PaystackError,
   resolveAccount,
+  TEST_BANK,
+  TEST_RECIPIENT_PREFIX,
   type Bank,
 } from "@/lib/paystack";
+import { checkPin } from "@/lib/pin";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { guardAction } from "@/lib/session";
 import { readSettings } from "@/features/settings/queries";
@@ -97,11 +101,12 @@ let bankCache: { at: number; banks: Bank[] } | null = null;
 
 export async function getBanksAction(): Promise<{ ok: true; banks: Bank[] } | Fail> {
   if (!isPaystackConfigured()) return { ok: false, error: NOT_CONFIGURED };
-  if (bankCache && Date.now() - bankCache.at < 6 * 3600_000) return { ok: true, banks: bankCache.banks };
+  const withTest = (banks: Bank[]) => (isPaystackTestMode() ? [TEST_BANK, ...banks] : banks);
+  if (bankCache && Date.now() - bankCache.at < 6 * 3600_000) return { ok: true, banks: withTest(bankCache.banks) };
   try {
     const banks = await listBanks();
     bankCache = { at: Date.now(), banks };
-    return { ok: true, banks };
+    return { ok: true, banks: withTest(banks) };
   } catch {
     return { ok: false, error: "Couldn't load banks. Try again." };
   }
@@ -115,7 +120,10 @@ export async function lookupAccountAction(accountNumber: string, bankCode: strin
   try {
     const res = await resolveAccount(accountNumber, bankCode);
     return { ok: true, accountName: res.account_name };
-  } catch {
+  } catch (error) {
+    if (error instanceof PaystackError && /limit/i.test(error.message)) {
+      return { ok: false, error: `Paystack test mode allows only 3 real bank lookups a day. Choose "${TEST_BANK.name}" and any 10-digit number to test withdrawals.` };
+    }
     return { ok: false, error: "We couldn't find that account. Check the number and bank." };
   }
 }
@@ -127,7 +135,14 @@ export async function saveBankAccountAction(input: { accountNumber: string; bank
   if (!/^\d{10}$/.test(input.accountNumber)) return { ok: false, error: "Account number must be 10 digits." };
   try {
     const resolved = await resolveAccount(input.accountNumber, input.bankCode);
-    const recipient = await createTransferRecipient({ name: resolved.account_name, accountNumber: input.accountNumber, bankCode: input.bankCode });
+    let recipientCode: string;
+    try {
+      recipientCode = (await createTransferRecipient({ name: resolved.account_name, accountNumber: input.accountNumber, bankCode: input.bankCode })).recipient_code;
+    } catch (error) {
+      // Paystack test mode refuses to create recipients for most accounts. Use a simulated one so withdrawals can be tested.
+      if (!isPaystackTestMode()) throw error;
+      recipientCode = `${TEST_RECIPIENT_PREFIX}${input.accountNumber}`;
+    }
     await db
       .update(profiles)
       .set({
@@ -135,17 +150,20 @@ export async function saveBankAccountAction(input: { accountNumber: string; bank
         payoutBankName: input.bankName.slice(0, 100),
         payoutAccountNumber: input.accountNumber,
         payoutAccountName: resolved.account_name,
-        payoutRecipientCode: recipient.recipient_code,
+        payoutRecipientCode: recipientCode,
       })
       .where(eq(profiles.userId, guard.user.id));
     revalidatePath("/dashboard/wallet");
     return { ok: true, message: `Saved: ${resolved.account_name}` };
   } catch (error) {
+    if (error instanceof PaystackError && /limit/i.test(error.message)) {
+      return { ok: false, error: `Paystack test mode allows only 3 real bank lookups a day. Choose "${TEST_BANK.name}" to test withdrawals.` };
+    }
     return { ok: false, error: error instanceof PaystackError ? error.message : "Couldn't save the bank account." };
   }
 }
 
-export async function requestWithdrawalAction(amountNaira: number): Promise<{ ok: true; message: string } | Fail> {
+export async function requestWithdrawalAction(amountNaira: number, pin: string): Promise<{ ok: true; message: string } | Fail> {
   const guard = await guardAction("user");
   if (!guard.ok) return { ok: false, error: guard.error };
   if (!isPaystackConfigured()) return { ok: false, error: NOT_CONFIGURED };
@@ -161,6 +179,11 @@ export async function requestWithdrawalAction(amountNaira: number): Promise<{ ok
     .from(profiles)
     .where(eq(profiles.userId, me.id));
   if (!profile?.code || !profile.number || !profile.name || !profile.bank) return { ok: false, error: "Add your bank account first." };
+  const [w] = await db.select({ b: wallets.balanceKobo }).from(wallets).where(eq(wallets.userId, me.id));
+  if ((w?.b ?? 0) < amountKobo) return { ok: false, error: "You don't have that much in your wallet." };
+  // Transaction PIN must be correct before any money leaves the wallet.
+  const pinCheck = await checkPin(me.id, pin);
+  if (!pinCheck.ok) return { ok: false, error: pinCheck.error };
   if (!(await consumeRateLimit(`withdraw:${me.id}`, 5, 24 * 3600))) return { ok: false, error: "Too many withdrawals today." };
 
   let withdrawalId: string;

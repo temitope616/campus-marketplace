@@ -20,6 +20,7 @@ export type ListingFormDefaults = {
   title: string;
   description: string;
   price: string;
+  quantity: string;
   categoryId: string;
   condition: Condition | "";
   locationId: string;
@@ -55,6 +56,7 @@ export function ListingForm({
   const [title, setTitle] = useState(defaults.title);
   const [description, setDescription] = useState(defaults.description);
   const [price, setPrice] = useState(defaults.price);
+  const [quantity, setQuantity] = useState(defaults.quantity);
   const [categoryId, setCategoryId] = useState(defaults.categoryId);
   const [condition, setCondition] = useState<Condition | "">(defaults.condition);
   const [locationId, setLocationId] = useState(defaults.locationId);
@@ -173,7 +175,7 @@ export function ListingForm({
           </div>
         </Section>
 
-        <Section title="Price">
+        <Section title="Price and quantity">
           <div className="grid gap-5 sm:grid-cols-2">
             <FieldWrap label="Price (₦)" error={e.price?.[0]} hint={parsedPrice ? `Buyers will see ${formatNaira(parsedPrice)}` : "e.g. 25000 or 25k"}>
               {(id, invalid) => (
@@ -191,7 +193,24 @@ export function ListingForm({
                 </div>
               )}
             </FieldWrap>
-            <label className="flex items-center gap-3 self-end rounded-lg border border-border p-3 sm:h-11">
+            <FieldWrap label="Quantity available" error={e.quantity?.[0]} hint={Number(quantity) > 1 ? `Buyers can buy up to ${quantity} pieces; each costs ${parsedPrice ? formatNaira(parsedPrice) : "the price above"}.` : "How many identical pieces you have (e.g. 5 pairs of the same shoe)."}>
+              {(id, invalid) => (
+                <div className="flex h-11 items-stretch overflow-hidden rounded-lg border border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/15">
+                  <button type="button" aria-label="Fewer" onClick={() => setQuantity(String(Math.max(1, (Number(quantity) || 1) - 1)))} className="w-11 text-lg font-medium hover:bg-muted">−</button>
+                  <input
+                    id={id}
+                    name="quantity"
+                    inputMode="numeric"
+                    value={quantity}
+                    onChange={(ev) => setQuantity(ev.target.value.replace(/D/g, "").slice(0, 3))}
+                    aria-invalid={invalid}
+                    className="min-w-0 flex-1 bg-transparent text-center text-sm tabular outline-none"
+                  />
+                  <button type="button" aria-label="More" onClick={() => setQuantity(String(Math.min(999, (Number(quantity) || 0) + 1)))} className="w-11 text-lg font-medium hover:bg-muted">+</button>
+                </div>
+              )}
+            </FieldWrap>
+            <label className="flex items-center gap-3 self-end rounded-lg border border-border p-3 sm:col-span-2 sm:h-11">
               <input type="checkbox" name="isNegotiable" checked={negotiable} onChange={(ev) => setNegotiable(ev.target.checked)} className="size-4 accent-[var(--primary)]" />
               <span className="text-sm font-medium">Price is negotiable</span>
             </label>
@@ -255,7 +274,7 @@ export function ListingForm({
         {approvalRequired && mode === "edit-live" && (
           <p className="flex items-start gap-2 rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0" />
-            Changing the title, description or photos sends the listing for a quick re-check. Price and condition changes go live straight away.
+            Changing the title, description or photos sends the listing for a quick re-check. Price, quantity and condition changes go live straight away.
           </p>
         )}
 

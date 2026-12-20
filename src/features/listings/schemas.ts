@@ -35,6 +35,11 @@ export const listingSchema = z.object({
       }
       return n;
     }),
+  quantity: z.coerce
+    .number("Enter how many pieces you have")
+    .int("Use a whole number")
+    .min(1, "You need at least 1 piece to sell")
+    .max(999, "Maximum 999 pieces per listing"),
   categoryId: z.uuid("Choose a category"),
   condition: z.enum(conditions, "Choose the condition"),
   locationId: z.union([z.literal("").transform(() => null), z.uuid()]),
