@@ -23,19 +23,18 @@ export const documentTypes = ["id_card", "course_form", "exam_form", "fees_recei
 export type DocumentType = (typeof documentTypes)[number];
 
 export const documentTypeLabels: Record<DocumentType, string> = {
-  id_card: "Student ID card + selfie",
+  id_card: "LASU ID card + live photo",
   course_form: "Course registration form",
   exam_form: "Exam form / exam docket",
   fees_receipt: "School fees payment page / receipt",
   portal_screenshot: "LASU portal profile screenshot",
 };
 
-/** Method 2 options: one school document showing name and matric number. */
-export const schoolDocumentTypes = ["course_form", "exam_form", "fees_receipt", "portal_screenshot"] as const;
-
+/** Older requests may still carry a Method 2 document type; new ones are always "id_card". */
 export const verificationMethodLabel = (type: DocumentType) =>
-  type === "id_card" ? "Method 1 · ID card + selfie" : `Method 2 · ${documentTypeLabels[type]}`;
+  type === "id_card" ? "LASU ID card + live photo" : `Old method · ${documentTypeLabels[type]}`;
 
+/** The ONLY way to verify: front of the LASU ID card + a live photo taken with the camera. */
 export const verificationSchema = z.object({
   matricNumber: z
     .string()
@@ -44,10 +43,7 @@ export const verificationSchema = z.object({
     .min(5, "Enter your full matric number")
     .max(20, "Matric number is too long")
     .regex(/^[A-Z0-9/-]+$/, "Use only letters, numbers, / and -"),
-  documentType: z.enum(documentTypes, "Choose the document you're uploading"),
-  documentPublicId: z.string().min(1, "Upload a photo of your document"),
-  selfiePublicId: z.string().optional().default(""),
-}).refine((d) => d.documentType !== "id_card" || d.selfiePublicId, {
-  path: ["selfiePublicId"],
-  message: "Take a selfie so we can compare it with your ID card",
+  documentType: z.literal("id_card", "Verification uses your LASU ID card").default("id_card"),
+  documentPublicId: z.string().min(1, "Upload a photo of the front of your ID card"),
+  selfiePublicId: z.string().min(1, "Take a live photo so we can compare it with your ID card"),
 });

@@ -6,7 +6,7 @@
 
 /** Our relationship with the university — use this sentence everywhere. */
 export const independenceStatement =
-  "CampusCycle is an independent marketplace for LASU students. It is not run by, or affiliated with, Lagos State University.";
+  "CampusCycle is an independent marketplace for LASU Ojo campus students. It is not run by, or affiliated with, Lagos State University.";
 
 /** Short form for tight spaces (footer, auth panel). */
 export const independenceShort = "Independent student marketplace · not affiliated with LASU";
@@ -33,14 +33,14 @@ export const feeRules: FeeRule[] = [
   {
     who: "Wallet top-up",
     what: "Paystack's processing fee",
-    detail: "Paystack charges a card/bank fee on top-ups. Whoever tops up pays it, and it's shown before you pay, so your wallet gets the full amount.",
+    detail: "Only Paystack's own card/bank fee (1.5% + ₦100, ₦100 waived under ₦2,500, max ₦2,000). CampusCycle adds nothing. It's shown before you pay, so your wallet gets the full amount.",
   },
   {
     who: "Featured (optional)",
     what: "Seller pays for a boost",
     detail: "Sellers can choose to pay from their wallet to show a listing at the top for a few days. Nobody has to.",
   },
-  { who: "Withdrawals", what: "Free", detail: "Moving your balance to your bank account costs you nothing." },
+  { who: "Withdrawals", what: "Paystack's transfer fee", detail: "Only Paystack's bank transfer fee (₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above). CampusCycle adds nothing." },
 ];
 
 /** How paying works — the only two options, stated the same way everywhere. */

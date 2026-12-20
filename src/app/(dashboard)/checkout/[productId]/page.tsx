@@ -59,6 +59,8 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
       <CheckoutForm
         product={{ id: product.id, title: product.title, priceNaira: price, chowdeck: product.chowdeck, listPrice: product.price }}
         offerId={offerId}
+        savedAddress={user.profile.address ?? ""}
+        savedPhone={user.profile.whatsappNumber ?? user.profile.phone ?? ""}
         balanceKobo={wallet?.balance ?? 0}
         fees={{
           commissionType: settings.commissionType,

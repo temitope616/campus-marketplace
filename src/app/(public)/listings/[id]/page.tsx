@@ -131,11 +131,9 @@ async function ListingContent({ params }: { params: PageProps<"/listings/[id]">[
                   <Clock className="size-3.5" aria-hidden="true" /> <TimeAgo date={listing.publishedAt} />
                 </li>
               )}
-              {listing.chowdeckDelivery && (
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-brand-tint px-2.5 py-1 font-medium text-accent-foreground">
-                  <Bike className="size-3.5" aria-hidden="true" /> Chowdeck delivery available
+                  <Bike className="size-3.5" aria-hidden="true" /> Meetup or Chowdeck delivery — you choose
                 </li>
-              )}
             </ul>
 
             <div className="mt-5">

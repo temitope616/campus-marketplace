@@ -6,8 +6,10 @@ import { db } from "@/db";
 import { profiles, studentVerifications, user as userTable } from "@/db/schema";
 import { deleteAsset, imageUrl, verifyUploadedAsset } from "@/lib/cloudinary";
 import { formError, formSuccess, formValues, fromZodError, type FormState } from "@/lib/form-state";
+import { pushAdminsLater } from "@/lib/audit";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { guardAction } from "@/lib/session";
+import { addressRule } from "@/features/auth/schemas";
 import { profileSchema, verificationSchema } from "./schemas";
 
 export async function updateProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -125,8 +127,21 @@ export async function submitVerificationAction(_prev: FormState, formData: FormD
     return formError("You already have a verification request under review.", values);
   }
 
+  pushAdminsLater({ title: "New student verification", body: `${guard.user.name} sent their ID card and live photo.`, link: "/admin/verifications", tag: "admin-verifications" });
   revalidatePath("/dashboard", "layout");
   return formSuccess("Thanks! Your documents are with our team. Most reviews are done within 24 hours.");
+}
+
+/** Delivery address (required at sign-up; users can change it any time). */
+export async function updateAddressAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const guard = await guardAction("user");
+  if (!guard.ok) return formError(guard.error);
+  const values = formValues(formData);
+  const parsed = addressRule.safeParse(formData.get("address"));
+  if (!parsed.success) return formError(parsed.error.issues[0]?.message ?? "Enter a valid address.", values);
+  await db.update(profiles).set({ address: parsed.data }).where(eq(profiles.userId, guard.user.id));
+  revalidatePath("/dashboard", "layout");
+  return formSuccess("Address saved. Deliveries will come here.");
 }
 
 export async function updateNotificationPrefsAction(_prev: FormState, formData: FormData): Promise<FormState> {

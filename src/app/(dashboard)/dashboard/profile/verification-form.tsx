@@ -1,22 +1,18 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FileImage, IdCard, Loader2, ScrollText, Upload, X } from "lucide-react";
+import { Camera, FileImage, Hash, IdCard, Loader2, Upload, X } from "lucide-react";
 import { submitVerificationAction } from "@/features/profile/actions";
-import { documentTypeLabels, schoolDocumentTypes } from "@/features/profile/schemas";
 import { initialFormState } from "@/lib/form-state";
 import { uploadImage } from "@/lib/client-upload";
-import { cn } from "@/lib/utils";
 import { FaceCapture, type CapturedPhoto } from "@/components/forms/face-capture";
-import { FormAlert, NativeSelect, SubmitButton, TextField } from "@/components/forms/form-controls";
+import { FormAlert, SubmitButton, TextField } from "@/components/forms/form-controls";
 
 type UploadState =
   | { state: "empty" }
   | { state: "uploading"; name: string; progress: number }
   | { state: "done"; name: string; publicId: string; previewUrl: string }
   | { state: "error"; message: string };
-
-type Method = "id_card" | "document";
 
 /** Upload a private photo to Cloudinary (only admins can view it, via expiring links). */
 function usePrivateUpload() {
@@ -41,107 +37,77 @@ export function VerificationForm() {
   const [state, formAction] = useActionState(submitVerificationAction, initialFormState);
   const v = state.values ?? {};
   const e = state.fieldErrors ?? {};
-  const [method, setMethod] = useState<Method>(v.documentType && v.documentType !== "id_card" ? "document" : "id_card");
   const doc = usePrivateUpload();
   const selfieUpload = usePrivateUpload();
   const [selfie, setSelfie] = useState<CapturedPhoto | null>(null);
 
   const documentReady = doc.upload.state === "done";
-  const selfieReady = method === "document" || selfieUpload.upload.state === "done";
+  const selfieReady = selfieUpload.upload.state === "done";
 
   return (
     <form action={formAction} className="space-y-5" noValidate>
       <FormAlert state={state} />
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Choose how to verify</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <MethodCard
-            active={method === "id_card"}
-            onClick={() => { if (method !== "id_card") doc.reset(); setMethod("id_card"); }}
-            icon={IdCard}
-            title="Method 1: ID card + selfie"
-            body="Photo of the front of your LASU ID card, plus a selfie. We compare the two faces."
-          />
-          <MethodCard
-            active={method === "document"}
-            onClick={() => { if (method !== "document") doc.reset(); setMethod("document"); }}
-            icon={ScrollText}
-            title="Method 2: School document"
-            body="Course form, exam form, or a screenshot of your LASU portal profile or fees payment page."
-          />
-        </div>
-      </fieldset>
+      <ol className="grid gap-2 sm:grid-cols-3">
+        {[
+          { icon: Hash, title: "Matric number", body: "Exactly as on your ID card" },
+          { icon: IdCard, title: "ID card photo", body: "Front of your LASU ID card" },
+          { icon: Camera, title: "Live photo", body: "Taken now with your camera" },
+        ].map((step, i) => (
+          <li key={step.title} className="flex items-start gap-3 rounded-lg border border-border bg-surface-sunken/40 p-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{i + 1}</span>
+            <span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold">
+                <step.icon className="size-3.5 text-primary" /> {step.title}
+              </span>
+              <span className="block text-xs text-muted-foreground">{step.body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          label="Matric number"
-          name="matricNumber"
-          required
-          autoCapitalize="characters"
-          placeholder="e.g. 210591001"
-          defaultValue={v.matricNumber}
-          error={e.matricNumber}
-        />
-        {method === "document" ? (
-          <NativeSelect
-            label="Document"
-            name="documentType"
-            defaultValue={v.documentType && v.documentType !== "id_card" ? v.documentType : "course_form"}
-            options={schoolDocumentTypes.map((t) => ({ value: t, label: documentTypeLabels[t] }))}
-            error={e.documentType}
-          />
-        ) : (
-          <input type="hidden" name="documentType" value="id_card" />
-        )}
-      </div>
+      <input type="hidden" name="documentType" value="id_card" />
+      <TextField
+        label="Matric number"
+        name="matricNumber"
+        required
+        autoCapitalize="characters"
+        placeholder="e.g. 210591001"
+        defaultValue={v.matricNumber}
+        error={e.matricNumber}
+      />
 
       <input type="hidden" name="documentPublicId" value={doc.upload.state === "done" ? doc.upload.publicId : ""} />
       <PhotoDrop
-        title={method === "id_card" ? "Front of your LASU ID card" : "Photo or screenshot of the document"}
-        hint={
-          method === "id_card"
-            ? "Your face, name and matric number must be clear. No glare."
-            : "Your full name and matric number must be readable."
-        }
+        title="Front of your LASU ID card"
+        hint="Your face, name and matric number must be clear. No glare."
         upload={doc.upload}
         onFile={(file) => void doc.send(file, file.name)}
         onClear={doc.reset}
         error={e.documentPublicId?.[0]}
       />
 
-      {method === "id_card" && (
-        <div className="space-y-1.5">
-          <input
-            type="hidden"
-            name="selfiePublicId"
-            value={selfieUpload.upload.state === "done" ? selfieUpload.upload.publicId : ""}
-          />
-          <FaceCapture
-            label="Selfie"
-            hint="Same person as the ID card. Face the camera in good light."
-            value={selfie}
-            maxSize={1000}
-            onChange={(photo) => {
-              setSelfie(photo);
-              if (photo) void selfieUpload.send(photo.blob, "selfie.jpg", 1000);
-              else selfieUpload.reset();
-            }}
-            error={
-              selfieUpload.upload.state === "error"
-                ? selfieUpload.upload.message
-                : !selfie
-                  ? e.selfiePublicId?.[0]
-                  : undefined
-            }
-          />
-          {selfieUpload.upload.state === "uploading" && (
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Loader2 className="size-3 animate-spin" /> Uploading selfie… {selfieUpload.upload.progress}%
-            </p>
-          )}
-        </div>
-      )}
+      <div className="space-y-1.5">
+        <input type="hidden" name="selfiePublicId" value={selfieUpload.upload.state === "done" ? selfieUpload.upload.publicId : ""} />
+        <FaceCapture
+          label="Live photo of you"
+          hint="Taken now with your camera, not uploaded. Same person as the ID card, good light, no cap or sunglasses."
+          value={selfie}
+          maxSize={1000}
+          liveOnly
+          onChange={(photo) => {
+            setSelfie(photo);
+            if (photo) void selfieUpload.send(photo.blob, "live-photo.jpg", 1000);
+            else selfieUpload.reset();
+          }}
+          error={selfieUpload.upload.state === "error" ? selfieUpload.upload.message : !selfie ? e.selfiePublicId?.[0] : undefined}
+        />
+        {selfieUpload.upload.state === "uploading" && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Loader2 className="size-3 animate-spin" /> Uploading live photo… {selfieUpload.upload.progress}%
+          </p>
+        )}
+      </div>
 
       <div className="flex justify-end">
         <SubmitButton disabled={!documentReady || !selfieReady} pendingLabel="Submitting…">
@@ -149,40 +115,6 @@ export function VerificationForm() {
         </SubmitButton>
       </div>
     </form>
-  );
-}
-
-function MethodCard({
-  active,
-  onClick,
-  icon: Icon,
-  title,
-  body,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  body: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors",
-        active ? "border-primary bg-brand-tint/50 ring-2 ring-primary/20" : "border-border hover:border-primary/40"
-      )}
-    >
-      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
-        <Icon className="size-4" />
-      </span>
-      <span>
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{body}</span>
-      </span>
-    </button>
   );
 }
 

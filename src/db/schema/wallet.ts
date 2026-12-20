@@ -34,6 +34,8 @@ export const withdrawals = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
     amountKobo: integer().notNull(),
+    /** Paystack transfer fee taken from the amount (the bank receives amountKobo - feeKobo). */
+    feeKobo: integer().notNull().default(0),
     bankName: text().notNull(),
     accountNumber: text().notNull(),
     accountName: text().notNull(),

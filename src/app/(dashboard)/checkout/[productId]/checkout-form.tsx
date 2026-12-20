@@ -16,20 +16,25 @@ const input = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm o
 export function CheckoutForm({
   product,
   offerId,
+  savedAddress,
+  savedPhone,
   balanceKobo,
   fees,
   autoReleaseDays,
 }: {
   product: { id: string; title: string; priceNaira: number; listPrice: number; chowdeck: boolean };
   offerId: string;
+  savedAddress: string;
+  savedPhone: string;
   balanceKobo: number;
   fees: FeeSettings;
   autoReleaseDays: number;
 }) {
   const router = useRouter();
   const [delivery, setDelivery] = useState<"meetup" | "chowdeck">("meetup");
-  const [address, setAddress] = useState("");
-  const [phone, setPhone] = useState("");
+  // Delivery goes to the address saved on the buyer's profile automatically (editable for this order).
+  const [address, setAddress] = useState(savedAddress);
+  const [phone, setPhone] = useState(savedPhone);
   const [pending, start] = useTransition();
 
   const breakdown = computeOrderFees(product.priceNaira * 100, delivery === "chowdeck", fees);
@@ -73,21 +78,25 @@ export function CheckoutForm({
       </section>
 
       <section className="rounded-xl border border-border bg-card p-5 shadow-card">
-        <h2 className="font-sans text-base font-semibold tracking-normal">How will you get it?</h2>
+        <h2 className="font-sans text-base font-semibold tracking-normal">How do you want to get it?</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">You decide: meet the seller or have it delivered.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <Choice active={delivery === "meetup"} onClick={() => setDelivery("meetup")} icon={Handshake} title="Meet on campus" body="Free. Agree a public spot in chat." />
+          <Choice active={delivery === "meetup"} onClick={() => setDelivery("meetup")} icon={Handshake} title="Meet on Ojo campus" body="Free. Agree a public spot in chat." />
           <Choice
             active={delivery === "chowdeck"}
-            onClick={() => product.chowdeck && setDelivery("chowdeck")}
+            onClick={() => setDelivery("chowdeck")}
             icon={Bike}
             title="Chowdeck delivery"
-            body={product.chowdeck ? `Rider brings it to you · ${formatKobo(breakdown.deliveryBaseKobo || fees.deliveryBaseFeeKobo)}+` : "Seller doesn't offer delivery"}
-            disabled={!product.chowdeck}
+            body={`Rider brings it to your address · ${formatKobo(computeOrderFees(product.priceNaira * 100, true, fees).deliveryBaseKobo + computeOrderFees(product.priceNaira * 100, true, fees).deliveryEarningKobo)}`}
           />
         </div>
         {delivery === "chowdeck" && (
           <div className="mt-4 space-y-3">
+            <p className="text-xs font-medium text-muted-foreground">{savedAddress ? "Delivering to your saved address (edit for this order if needed):" : "Add a delivery address:"}</p>
             <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} maxLength={300} placeholder="Delivery address (hostel, room, landmark)" aria-label="Delivery address" className={`${input} h-auto py-2.5`} />
+            <p className="text-xs text-muted-foreground">
+              Moved? <Link href="/dashboard/settings#address" className="font-medium text-primary underline-offset-2 hover:underline">Update your address in Settings</Link>.
+            </p>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Phone number for the rider" aria-label="Phone for rider" className={input} />
             <p className="text-xs text-muted-foreground">The seller books the Chowdeck rider and is reimbursed from the delivery fee when you confirm receipt.</p>
           </div>

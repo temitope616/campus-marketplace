@@ -28,11 +28,13 @@ const mono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: `${siteConfig.name} — Buy and sell on campus at ${siteConfig.university.shortName}`,
+    default: `${siteConfig.name} — Buy and sell at ${siteConfig.university.shortName} Ojo campus`,
     template: `%s · ${siteConfig.name}`,
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
+  appleWebApp: { capable: true, title: siteConfig.name, statusBarStyle: "default" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

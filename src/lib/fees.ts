@@ -55,14 +55,26 @@ export function computeOrderFees(itemKobo: number, withDelivery: boolean, s: Fee
 }
 
 /**
- * Card/bank processing fee charged by Paystack on deposits, passed on to the depositor
- * so the full amount lands in their wallet. Based on Paystack's published Nigerian local
- * pricing (1.5% + ₦100, ₦100 waived under ₦2,500, capped at ₦2,000) — confirm current
- * pricing on paystack.com before going live.
+ * Deposits and withdrawals carry ONLY Paystack's own fee — CampusCycle adds nothing on top.
+ *
+ * Deposit (Paystack local card/bank pricing): 1.5% + ₦100, the ₦100 waived when the charge is
+ * under ₦2,500, total fee capped at ₦2,000. The depositor pays it so the wallet gets the full amount.
+ * Confirm current pricing on paystack.com/pricing before going live.
  */
 export function depositProcessingFee(amountKobo: number): number {
-  const flat = amountKobo < 250_000 ? 0 : 10_000;
+  const CAP = 200_000;
   // Gross-up so that after Paystack's cut the wallet receives exactly amountKobo.
-  const gross = Math.ceil((amountKobo + flat) / (1 - 0.015));
-  return Math.min(gross - amountKobo, 200_000);
+  let gross = Math.ceil(amountKobo / (1 - 0.015));
+  if (gross >= 250_000) gross = Math.ceil((amountKobo + 10_000) / (1 - 0.015)); // ₦100 flat applies
+  return Math.min(gross - amountKobo, CAP);
+}
+
+/**
+ * Withdrawal (Paystack transfer pricing): ₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above.
+ * Taken from the withdrawal, so the bank receives amount − fee. CampusCycle adds nothing.
+ */
+export function withdrawalTransferFee(amountKobo: number): number {
+  if (amountKobo <= 500_000) return 1_000;
+  if (amountKobo <= 5_000_000) return 2_500;
+  return 5_000;
 }

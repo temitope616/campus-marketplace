@@ -1,6 +1,8 @@
 import "server-only";
 import { aliasedTable, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { privateDocumentUrl } from "@/lib/cloudinary";
+import { isCloudinaryConfigured } from "@/lib/env";
 import { adminAuditLogs, commissions, payments, products, profiles, reports, user, withdrawals } from "@/db/schema";
 
 export async function searchUsers(q?: string) {
@@ -17,14 +19,30 @@ export async function searchUsers(q?: string) {
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
       verification: profiles.verificationStatus,
+      whatsapp: profiles.whatsappNumber,
+      address: profiles.address,
+      department: profiles.department,
+      studentStatus: profiles.studentStatus,
+      matricNumber: profiles.matricNumber,
+      signupSelfiePublicId: profiles.signupSelfiePublicId,
       listings: sql<number>`(SELECT count(*)::int FROM products p WHERE p.seller_id = ${user.id} AND p.deleted_at IS NULL)`,
       balance: sql<number>`COALESCE((SELECT balance_kobo FROM wallets w WHERE w.user_id = ${user.id}), 0)::int`,
     })
     .from(user)
     .leftJoin(profiles, eq(profiles.userId, user.id))
-    .where(term ? or(ilike(user.name, `%${term}%`), ilike(user.email, `%${term}%`)) : undefined)
+    .where(
+      term
+        ? or(ilike(user.name, `%${term}%`), ilike(user.email, `%${term}%`), ilike(profiles.whatsappNumber, `%${term}%`), ilike(profiles.matricNumber, `%${term}%`))
+        : undefined
+    )
     .orderBy(desc(user.createdAt))
-    .limit(100);
+    .limit(200)
+    .then((rows) =>
+      rows.map(({ signupSelfiePublicId, ...r }) => ({
+        ...r,
+        faceUrl: isCloudinaryConfigured() && signupSelfiePublicId ? privateDocumentUrl(signupSelfiePublicId) : null,
+      }))
+    );
 }
 
 const reporter = aliasedTable(user, "reporter");

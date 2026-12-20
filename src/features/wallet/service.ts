@@ -63,7 +63,7 @@ export async function sendWithdrawal(withdrawalId: string): Promise<{ ok: boolea
   if (claimed.length === 0) return { ok: false, error: "Already being processed." };
 
   try {
-    const transfer = await initiateTransfer({ amountKobo: w.amountKobo, recipient: w.recipientCode, reference: w.reference, reason: "CampusCycle wallet withdrawal" });
+    const transfer = await initiateTransfer({ amountKobo: w.amountKobo - w.feeKobo, recipient: w.recipientCode, reference: w.reference, reason: "CampusCycle wallet withdrawal" });
     await db.update(withdrawals).set({ transferCode: transfer.transfer_code }).where(eq(withdrawals.id, w.id));
     if (transfer.status === "success") await settleWithdrawal(w.reference, "success");
     return { ok: true };

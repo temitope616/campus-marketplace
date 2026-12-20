@@ -60,7 +60,6 @@ export function ListingForm({
   const [locationId, setLocationId] = useState(defaults.locationId);
   const [negotiable, setNegotiable] = useState(defaults.isNegotiable);
   const [contact, setContact] = useState(defaults.contactPreference);
-  const [chowdeck, setChowdeck] = useState(defaults.chowdeckDelivery);
   const [photos, setPhotos] = useState<Photo[]>(defaults.images.map((publicId) => ({ key: publicId, publicId })));
 
   const e = state.fieldErrors ?? {};
@@ -238,22 +237,13 @@ export function ListingForm({
           </div>
         </Section>
 
-        <Section title="Delivery" description="Buyers can always meet you on campus.">
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-            <input
-              type="checkbox"
-              name="chowdeckDelivery"
-              checked={chowdeck}
-              onChange={(ev) => setChowdeck(ev.target.checked)}
-              className="mt-0.5 size-4 accent-[var(--primary)]"
-            />
-            <span>
-              <span className="block text-sm font-medium">I can send it with a Chowdeck rider</span>
-              <span className="block text-xs text-muted-foreground">
-                For buyers who can&apos;t meet in person. The buyer pays the delivery fee; you agree the details in chat.
-              </span>
-            </span>
-          </label>
+        <Section title="Delivery" description="The buyer chooses at checkout.">
+          {/* Every listing supports both options; the BUYER picks meetup or Chowdeck delivery when paying. */}
+          <input type="hidden" name="chowdeckDelivery" value="on" />
+          <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+            Buyers can choose to <span className="font-medium text-foreground">meet you on Ojo campus</span> or get it{" "}
+            <span className="font-medium text-foreground">delivered by a Chowdeck rider</span> to the address on their profile. If they pick delivery, you book the rider and the delivery fee is paid back to you.
+          </p>
         </Section>
 
         {approvalRequired && mode !== "edit-live" && (

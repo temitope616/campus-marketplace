@@ -6,10 +6,12 @@ export const siteConfig = {
   name: "CampusCycle",
   tagline: "Give useful things a second life.",
   description:
-    "CampusCycle is an independent marketplace where LASU students buy and sell new and fairly used laptops, phones, textbooks, hostel appliances and more — safely, within campus.",
+    "CampusCycle is an independent marketplace where LASU Ojo campus students buy and sell new and fairly used laptops, phones, textbooks, hostel appliances and more — safely, within Ojo campus.",
   university: {
     name: "Lagos State University",
     shortName: "LASU",
+    /** CampusCycle serves ONE campus only. */
+    campus: "Ojo campus",
   },
   currency: "NGN",
   // Contact email/phone are admin-editable in platform_settings.

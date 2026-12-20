@@ -8,6 +8,7 @@ import { campusLocations, categories, favourites, productImages, products, repor
 import { deleteAsset, verifyUploadedAsset } from "@/lib/cloudinary";
 import { formError, formSuccess, formValues, fromZodError, type FormState } from "@/lib/form-state";
 import { slugify } from "@/lib/format";
+import { pushAdminsLater } from "@/lib/audit";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { guardAction } from "@/lib/session";
 import { getPlatformSettings } from "@/features/settings/queries";
@@ -106,6 +107,7 @@ export async function createListingAction(_prev: FormState, formData: FormData):
   });
 
   if (goesLive) updateTag("listings");
+  if (status === "pending") pushAdminsLater({ title: "Listing waiting for approval", body: `${user.name}: ${data.title}`, link: "/admin/listings", tag: "admin-listings" });
   revalidatePath("/dashboard/listings");
   redirect(`/dashboard/listings?created=${status}&id=${created.id}`);
 }
@@ -189,6 +191,7 @@ export async function updateListingAction(id: string, _prev: FormState, formData
     if (!data.images.includes(old.publicId)) await deleteAsset("listing", old.publicId);
   }
 
+  if (status === "pending" && existing.status !== "pending") pushAdminsLater({ title: "Edited listing waiting for approval", body: `${user.name}: ${data.title}`, link: "/admin/listings", tag: "admin-listings" });
   updateTag("listings");
   revalidatePath("/dashboard/listings");
   redirect(`/dashboard/listings?updated=${status}`);

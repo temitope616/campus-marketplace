@@ -5,7 +5,7 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { blocks, conversations, messages, notifications, products, reports } from "@/db/schema";
-import { notify } from "@/lib/audit";
+import { notify, pushLater } from "@/lib/audit";
 import { formatNaira } from "@/lib/money";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { guardAction, type CurrentUser } from "@/lib/session";
@@ -127,6 +127,8 @@ export async function sendMessageAction(conversationId: string, text: string): P
       .where(eq(conversations.id, conversationId));
     return inserted;
   });
+  // Chat replies don't fill the notification bell, but they DO ping the other person's phone.
+  pushLater(otherId, { title: `${me.name.split(" ")[0]} sent you a message`, body: parsed.data.slice(0, 140), link: `/dashboard/messages/${conversationId}`, tag: `chat-${conversationId}` });
   return { ok: true, message: toChatMessage(msg) };
 }
 

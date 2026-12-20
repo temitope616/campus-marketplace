@@ -5,6 +5,7 @@ import { getSignups } from "@/features/admin/queries";
 import { verificationMethodLabel } from "@/features/profile/schemas";
 import { requireAdmin } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { DeleteUserButton } from "../delete-user-button";
 import { PrivatePhoto, WhatsAppLink } from "../private-photo";
 
 export const metadata = { title: "Sign-ups" };
@@ -22,7 +23,7 @@ const statusStyles = {
 } as const;
 
 export default async function SignupsPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const signups = await getSignups();
 
   // Group by calendar day (Lagos time), newest day first.
@@ -109,11 +110,20 @@ export default async function SignupsPage() {
                           <dt className="text-xs text-muted-foreground">Department</dt>
                           <dd className="font-medium">{p.department || "—"}</dd>
                         </div>
+                        <div className="sm:col-span-3">
+                          <dt className="text-xs text-muted-foreground">Address</dt>
+                          <dd className="font-medium">{p.address || "—"}</dd>
+                        </div>
                       </dl>
                       {p.requestStatus === "pending" && (
                         <Link href="/admin/verifications" className="mt-2 inline-block text-sm font-medium text-primary hover:underline">
                           Review documents →
                         </Link>
+                      )}
+                      {p.role === "user" && p.id !== admin.id && (
+                        <div className="mt-3">
+                          <DeleteUserButton userId={p.id} name={p.name} />
+                        </div>
                       )}
                     </div>
                   </li>

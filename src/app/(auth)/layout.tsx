@@ -6,7 +6,7 @@ import { independenceShort } from "@/lib/policy";
 import { ParticlePortrait } from "@/components/fx/particle-portrait";
 
 const points = [
-  { icon: BadgeCheck, text: "Trade with verified LASU students" },
+  { icon: BadgeCheck, text: "Trade with verified LASU Ojo campus students" },
   { icon: EyeOff, text: "Chat without sharing your phone number" },
   { icon: ShieldCheck, text: "Your payment is held until you confirm you received the item" },
 ];

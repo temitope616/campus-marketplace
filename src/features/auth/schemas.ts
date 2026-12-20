@@ -50,6 +50,13 @@ const fullName = z
   .max(80, "Name is too long")
   .regex(/^[\p{L}\p{M}' .-]+$/u, "Use letters only");
 
+/** Where deliveries go (hostel/room/street + landmark, around Ojo campus). Required at sign-up. */
+export const addressRule = z
+  .string("Enter your address")
+  .trim()
+  .min(10, "Enter your full address: hostel or street, room and a landmark")
+  .max(300, "Address is too long");
+
 export const studentStatuses = ["undergraduate", "postgraduate", "alumni"] as const;
 
 export const registerSchema = z.object({
@@ -61,6 +68,7 @@ export const registerSchema = z.object({
     .trim()
     .min(1, "Enter your WhatsApp number")
     .pipe(nigerianPhone),
+  address: addressRule,
   studentStatus: z.enum(studentStatuses, "Choose your student status"),
   department: z.string().trim().max(100, "Department name is too long").optional().default(""),
   acceptTerms: z.literal("on", "You must accept the terms to continue"),

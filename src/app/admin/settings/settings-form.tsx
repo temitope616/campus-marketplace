@@ -108,7 +108,7 @@ export function SettingsForm({ initial, canEdit }: { initial: Values; canEdit: b
         </Card>
 
         <Card title="Listings & contact">
-          <Toggle label="New listings need approval" checked={v.listingApprovalRequired} onChange={(c) => set("listingApprovalRequired", c)} />
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">Every new or edited listing waits for your approval in Listing reviews before buyers can see it. Every listing must have at least one photo.</p>
           <div className="mt-3 grid gap-4 sm:grid-cols-3">
             <Field label="Max photos per listing">
               <input className={input} inputMode="numeric" value={v.maxImagesPerListing} onChange={(e) => set("maxImagesPerListing", e.target.value)} />

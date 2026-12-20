@@ -18,6 +18,7 @@ export function FaceCapture({
   label = "Your face photo",
   hint = "Face the camera in good light. No sunglasses, cap or face mask.",
   maxSize = 720,
+  liveOnly = false,
 }: {
   value: CapturedPhoto | null;
   onChange: (photo: CapturedPhoto | null) => void;
@@ -25,6 +26,8 @@ export function FaceCapture({
   label?: string;
   hint?: string;
   maxSize?: number;
+  /** Camera only: hide the "Upload photo" option so the photo is taken live. */
+  liveOnly?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -153,6 +156,7 @@ export function FaceCapture({
                 <Camera className="size-4" /> Open camera
               </Button>
             )}
+            {!liveOnly && (
             <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-muted focus-within:ring-3 focus-within:ring-ring/30">
               <Upload className="size-4" /> Upload photo
               <input
@@ -167,6 +171,7 @@ export function FaceCapture({
                 }}
               />
             </label>
+            )}
           </div>
           <span className="text-xs text-muted-foreground">{hint}</span>
         </div>

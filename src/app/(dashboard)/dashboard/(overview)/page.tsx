@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, CircleCheck, Clock, Mail, Phone } from "lucide-react";
+import { ArrowRight, BadgeCheck, CircleCheck, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { FormAlert } from "@/components/forms/form-controls";
 import { requireUser } from "@/lib/session";
+import { PushToggle } from "@/components/shared/push-toggle";
 import { getUnreadCounts } from "@/features/messaging/queries";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
@@ -69,6 +70,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       {params.verified && (
         <FormAlert className="mb-6" state={{ status: "success", message: "Email confirmed. Welcome to CampusCycle!" }} />
+      )}
+
+      <PushToggle variant="banner" />
+
+      {!user.profile.address && (
+        <Link href="/dashboard/settings#address" className="mb-6 flex items-start gap-3 rounded-xl border border-primary/30 bg-brand-tint px-4 py-3 text-sm text-accent-foreground transition-colors hover:bg-brand-tint/70">
+          <MapPin className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <span className="block font-semibold">Add your address</span>
+            Every account needs an address so Chowdeck deliveries can reach you. Tap to add it in Settings.
+          </span>
+        </Link>
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

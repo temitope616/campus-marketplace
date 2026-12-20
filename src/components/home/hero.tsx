@@ -9,7 +9,7 @@ import { Magnetic, Words } from "@/components/fx/magnetic";
 import { defaultCategories, siteConfig } from "@/lib/site-config";
 
 const assurances = [
-  { icon: BadgeCheck, label: "Verified LASU students" },
+  { icon: BadgeCheck, label: "Verified LASU Ojo students" },
   { icon: MessageCircle, label: "Chat without sharing your number" },
   { icon: ShieldCheck, label: "Money held until you confirm" },
 ];

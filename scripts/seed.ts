@@ -31,9 +31,7 @@ const LASU_LOCATIONS = [
   "Ojo campus – Library area",
   "Off-campus hostels – Iba",
   "Off-campus hostels – Ojo",
-  "Epe campus",
-  "Ikeja campus (LASUCOM)",
-  "Other (describe in listing)",
+  "Other spot around Ojo campus",
 ];
 
 // Starting prices to test with — adjust in the admin dashboard. Amounts in kobo.

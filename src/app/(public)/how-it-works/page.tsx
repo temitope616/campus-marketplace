@@ -7,7 +7,7 @@ export const metadata = { title: "How it works" };
 
 export default function HowItWorksPage() {
   return (
-    <ContentPage title="How CampusCycle works" intro="An independent marketplace where LASU students buy and sell with each other — simply and safely.">
+    <ContentPage title="How CampusCycle works" intro="An independent marketplace where LASU Ojo campus students buy and sell with each other — simply and safely.">
       <section>
         <h2>Selling</h2>
         <ul>

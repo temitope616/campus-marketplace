@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Marketplace",
-  description: "Browse laptops, phones, textbooks, hostel appliances and more from LASU students.",
+  description: "Browse laptops, phones, textbooks, hostel appliances and more from LASU Ojo campus students.",
 };
 
 export default function MarketplacePage({ searchParams }: PageProps<"/marketplace">) {

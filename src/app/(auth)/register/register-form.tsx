@@ -88,6 +88,19 @@ export function RegisterForm() {
       </div>
 
       <TextField
+        label="Address"
+        name="address"
+        autoComplete="street-address"
+        required
+        minLength={10}
+        maxLength={300}
+        placeholder="e.g. Room 12, Unity Hostel, Iba Road, opposite LASU gate"
+        defaultValue={v.address}
+        error={e.address}
+        hint="Your hostel or home address around Ojo campus. Chowdeck deliveries come here. You can change it later in Settings."
+      />
+
+      <TextField
         label="Department"
         name="department"
         optional

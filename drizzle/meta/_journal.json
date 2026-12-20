@@ -57,6 +57,20 @@
       "when": 1797431827838,
       "tag": "0007_student_verification_methods",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797777179009,
+      "tag": "0008_address_and_withdrawal_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797777702758,
+      "tag": "0009_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

@@ -24,7 +24,14 @@ function getTransporter() {
  * In development without SMTP settings, the email is printed to the terminal
  * instead, so sign-up and password reset can be tested before Gmail is set up.
  */
+/** Reserved test domains (RFC 2606) can never receive mail; sending would only bounce back to our Gmail inbox. */
+const UNDELIVERABLE = /@(?:[\w-]+\.)*(?:example\.(?:com|net|org)|test|invalid|localhost)$/i;
+
 export async function sendEmail(email: Email): Promise<void> {
+  if (UNDELIVERABLE.test(email.to.trim())) {
+    console.log(`Email to ${email.to} skipped (test address that can't receive mail): ${email.subject}`);
+    return;
+  }
   if (!isEmailConfigured()) {
     if (isProduction) {
       throw new Error("Email is not configured: set SMTP_USER and SMTP_PASSWORD.");

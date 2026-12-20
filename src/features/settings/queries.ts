@@ -54,7 +54,8 @@ export async function readSettings(): Promise<PlatformSettings> {
     platformName: row.platformName,
     contactEmail: row.contactEmail,
     contactPhone: row.contactPhone,
-    listingApprovalRequired: row.listingApprovalRequired,
+    // Every listing MUST be approved by an admin before it goes live (business rule, not a toggle).
+    listingApprovalRequired: true,
     maxImagesPerListing: row.maxImagesPerListing,
     maintenanceMode: row.maintenanceMode,
     marketplacePaymentsEnabled: row.marketplacePaymentsEnabled,

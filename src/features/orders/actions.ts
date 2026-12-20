@@ -4,7 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { blocks, conversations, messages, products, transactions, wallets } from "@/db/schema";
+import { blocks, conversations, messages, products, profiles, transactions, wallets } from "@/db/schema";
 import { notify, writeAudit } from "@/lib/audit";
 import { computeOrderFees } from "@/lib/fees";
 import { formatKobo } from "@/lib/money";
@@ -53,6 +53,12 @@ export async function createOrderAction(input: z.input<typeof checkoutSchema>): 
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please check the delivery details." };
   const data = parsed.data;
+  // No address typed? Use the one saved on the buyer's profile.
+  if (data.delivery === "chowdeck" && (!data.address || !data.phone)) {
+    const [p] = await db.select({ address: profiles.address, whatsapp: profiles.whatsappNumber, phone: profiles.phone }).from(profiles).where(eq(profiles.userId, me.id));
+    data.address ||= p?.address ?? "";
+    data.phone ||= p?.whatsapp ?? p?.phone ?? "";
+  }
   if (data.delivery === "chowdeck" && (data.address.length < 8 || !/^(?:\+?234|0)[789][01]\d{8}$/.test(data.phone.replace(/\s/g, "")))) {
     return { ok: false, error: "Enter a delivery address and a valid phone number for the rider." };
   }
@@ -67,7 +73,6 @@ export async function createOrderAction(input: z.input<typeof checkoutSchema>): 
     .where(and(eq(products.id, data.productId), isNull(products.deletedAt)));
   if (!product || product.status !== "active") return { ok: false, error: "This item is no longer available." };
   if (product.sellerId === me.id) return { ok: false, error: "You can't buy your own listing." };
-  if (data.delivery === "chowdeck" && !product.chowdeck) return { ok: false, error: "This seller doesn't offer delivery." };
 
   const [blocked] = await db
     .select({ x: blocks.blockerId })
@@ -123,7 +128,7 @@ export async function createOrderAction(input: z.input<typeof checkoutSchema>): 
         conversationId: conv.id,
         senderId: me.id,
         kind: "system",
-        body: `Paid ${formatKobo(fees.totalKobo)} securely. The money is held by CampusCycle until the buyer confirms they received the item.${data.delivery === "chowdeck" ? " Delivery: Chowdeck rider." : " Delivery: meet on campus."}`,
+        body: `Paid ${formatKobo(fees.totalKobo)} securely. The money is held by CampusCycle until the buyer confirms they received the item.${data.delivery === "chowdeck" ? ` Delivery: Chowdeck rider to ${data.address}.` : " Delivery: meet on Ojo campus."}`,
       });
       await notify(tx, product.sellerId, {
         type: "system",

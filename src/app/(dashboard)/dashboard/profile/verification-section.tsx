@@ -28,7 +28,7 @@ export function VerificationSection({
     <div id="verification" className="scroll-mt-24">
       <SectionCard
         title="Student verification"
-        description="Only verified LASU students can publish listings. Verify with your ID card and a selfie, or with a school document (course form, exam form, portal or fees page). Everything you upload is private — only CampusCycle admins see it."
+        description="Only verified LASU students can publish listings. Verify with the front of your LASU ID card and a live photo taken with your camera. Everything you upload is private — only CampusCycle admins see it."
       >
         {status === "verified" && (
           <StatusRow icon={BadgeCheck} tone="success" title="You're a verified LASU student">

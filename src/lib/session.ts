@@ -31,6 +31,8 @@ export type CurrentUser = {
     studentStatus: "undergraduate" | "postgraduate" | "alumni";
     department: string | null;
     phone: string | null;
+    whatsappNumber: string | null;
+    address: string | null;
     whatsappEnabled: boolean;
     emailNotifications: boolean;
     deletionRequestedAt: Date | null;
@@ -53,6 +55,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       studentStatus: profiles.studentStatus,
       department: profiles.department,
       phone: profiles.phone,
+      whatsappNumber: profiles.whatsappNumber,
+      address: profiles.address,
       whatsappEnabled: profiles.whatsappEnabled,
       emailNotifications: profiles.emailNotifications,
       deletionRequestedAt: profiles.deletionRequestedAt,

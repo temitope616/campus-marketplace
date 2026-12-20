@@ -1,5 +1,6 @@
 "use server";
 
+import { pushAdminsLater } from "@/lib/audit";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -77,6 +78,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
         department: data.department || null,
         phone: data.whatsapp,
         whatsappNumber: data.whatsapp,
+        address: data.address,
         signupSelfiePublicId: selfiePublicId,
       })
       .where(eq(profiles.userId, result.user.id));
@@ -85,6 +87,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     return formError(authErrorMessage(error), values);
   }
 
+  pushAdminsLater({ title: "New sign-up", body: `${data.name} just created an account.`, link: "/admin/signups", tag: "admin-signups" });
   redirect(`/verify-email?email=${encodeURIComponent(data.email)}`);
 }
 

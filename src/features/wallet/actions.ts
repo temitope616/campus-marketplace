@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { payments, profiles, wallets, withdrawals } from "@/db/schema";
 import { notify, writeAudit } from "@/lib/audit";
 import { getSiteUrl } from "@/lib/env";
-import { depositProcessingFee } from "@/lib/fees";
+import { depositProcessingFee, withdrawalTransferFee } from "@/lib/fees";
 import { formatKobo } from "@/lib/money";
 import {
   createTransferRecipient,
@@ -160,6 +160,7 @@ export async function requestWithdrawalAction(amountNaira: number): Promise<{ ok
         .values({
           userId: me.id,
           amountKobo,
+          feeKobo: withdrawalTransferFee(amountKobo),
           bankName: profile.bank!,
           accountNumber: profile.number!,
           accountName: profile.name!,

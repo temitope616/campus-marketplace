@@ -67,6 +67,8 @@ export const profiles = pgTable(
     whatsappEnabled: boolean().notNull().default(false),
     /** WhatsApp number given at sign-up (private; shown to admins only). */
     whatsappNumber: text(),
+    /** Home / hostel address given at sign-up. Used automatically for deliveries; editable in settings. */
+    address: text(),
     /** Face photo taken at sign-up. PRIVATE Cloudinary upload, viewed by admins via signed URL. */
     signupSelfiePublicId: text(),
     /** Set only when an admin approves a verification request. */
