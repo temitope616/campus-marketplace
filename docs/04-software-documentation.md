@@ -317,7 +317,7 @@ tests/unit/fees.test.ts    Fee calculation tests
 
 ## 10. Database
 
-31 tables in Neon PostgreSQL, grouped by area:
+30 tables in Neon PostgreSQL, grouped by area:
 
 | Area | Tables |
 |---|---|

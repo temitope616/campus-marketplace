@@ -7,6 +7,7 @@ CampusCycle is a marketplace for Lagos State University (LASU) **Ojo campus** st
 **Status:** Core marketplace complete: accounts & student verification, listings, search, chat & offers, notifications, escrow wallet payments, admin dashboard. Next: deployment and testing. See [docs/03-development-roadmap.md](docs/03-development-roadmap.md).
 
 ## Documentation
+- **Project report** (final-year): [Word](docs/report/CampusCycle%20Project%20Report.docx) · [PDF](docs/report/CampusCycle%20Project%20Report.pdf)
 - **[Software documentation](docs/04-software-documentation.md)**: the complete reference (rules, journeys, admin, notifications, money, code, database, security, config, deploy, troubleshooting)
 - [Product requirements](docs/01-product-requirements.md)
 - [System architecture](docs/02-system-architecture.md) — diagrams, ER plan, roles, pages, security model
