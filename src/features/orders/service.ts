@@ -4,7 +4,7 @@
  * order can never be paid out twice, or both paid out and refunded.
  */
 import "server-only";
-import { updateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { commissions, messages, conversations, products, transactions } from "@/db/schema";
@@ -91,7 +91,11 @@ export async function refundOrder(orderId: string, by: "seller" | "admin" | "aut
     await chatNote(tx, order, `Order refunded: ${formatKobo(refundKobo)} returned to the buyer.`);
     return true;
   });
-  if (done) updateTag("listings");
+  if (done) {
+    // "auto" refunds come from the scheduled check (a route handler), where updateTag isn't allowed.
+    if (by === "auto") revalidateTag("listings", "max");
+    else updateTag("listings");
+  }
   return done;
 }
 

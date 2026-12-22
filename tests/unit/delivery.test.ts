@@ -8,6 +8,9 @@ import {
   deliveryIdFromReference,
   deliveryReference,
   friendlyQuoteError,
+  isClosedForOrders,
+  chowdeckAddressString,
+  riderHoursCheck,
   isValidChowdeckSignature,
   mapChowdeckStatus,
   sellerCanCancel,
@@ -70,6 +73,28 @@ check("buyer told the seller's area can't be found", friendlyQuoteError(srcErr, 
 check("seller told THEIR area can't be found", friendlyQuoteError(srcErr, "seller").includes("Use a street or area"));
 check("buyer told their own area can't be found", friendlyQuoteError("Could not find coordinates for destination address", "buyer").includes("Use a street or area"));
 check("unknown error gets a generic message", friendlyQuoteError("Vendor not found").includes("couldn't get a delivery price"));
+
+// Typed areas get the campus town so Chowdeck's map search stays local.
+check("bare name gets Ojo, Lagos", chowdeckAddressString("Unity Hostel") === "Unity Hostel, Ojo, Lagos");
+check("Ojo already there gets Lagos", chowdeckAddressString("Iba Road, Ojo") === "Iba Road, Ojo, Lagos");
+check("Lagos already there is left alone", chowdeckAddressString("Festac Town, Lagos") === "Festac Town, Lagos");
+check("trailing commas and spaces tidied", chowdeckAddressString("LASU main gate, ") === "LASU main gate, Ojo, Lagos");
+check("'Ojota' isn't mistaken for Ojo", chowdeckAddressString("Ojota") === "Ojota, Ojo, Lagos");
+
+// Rider hours (Lagos is UTC+1). Chowdeck sends { default: { opening: "0800", closing: "2100" } }.
+const hours = { default: { opening: "0800", closing: "2100" } };
+const lagos = (iso: string) => new Date(`${iso}+01:00`);
+check("open at noon", riderHoursCheck(hours, lagos("2026-12-22T12:00:00")).open);
+check("open right at opening", riderHoursCheck(hours, lagos("2026-12-22T08:00:00")).open);
+const early = riderHoursCheck(hours, lagos("2026-12-22T04:32:00"));
+check("closed before 8am, says from 8am", !early.open && early.message.includes("again from 8am") && early.message.includes("8am to 9pm"));
+const late = riderHoursCheck(hours, lagos("2026-12-22T21:00:00"));
+check("closed at closing time, says tomorrow", !late.open && late.message.includes("tomorrow from 8am"));
+check("missing hours count as open", riderHoursCheck(undefined).open && riderHoursCheck({}).open);
+check("junk hours count as open", riderHoursCheck({ default: { opening: "8am", closing: "9pm" } }).open);
+const dayOff = riderHoursCheck({ default: hours.default, tuesday: { opening: "0800", closing: "2100", is_open: false } }, lagos("2026-12-22T12:00:00"));
+check("a day marked closed is closed", !dayOff.open && dayOff.message.includes("today"));
+check("Chowdeck's closed wording recognised", isClosedForOrders("Sorry, we are not taking orders at this moment") && !isClosedForOrders("Vendor not found"));
 
 console.log(failed ? `\n${failed} failed` : "\nAll delivery checks passed");
 process.exit(failed ? 1 : 0);

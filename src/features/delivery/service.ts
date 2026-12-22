@@ -25,6 +25,7 @@ import {
   getWalletBalance,
   isChowdeckConfigured,
   requestRedelivery,
+  type DeliveryHours,
   type Place,
 } from "@/lib/chowdeck";
 import {
@@ -33,9 +34,11 @@ import {
   deliveryIdFromReference,
   deliveryReference,
   friendlyQuoteError,
+  isClosedForOrders,
   mapChowdeckStatus,
   REDELIVERY_WINDOW_HOURS,
   RELEASE_AFTER_DELIVERY_HOURS,
+  riderHoursCheck,
   SELLER_REQUEST_DEADLINE_DAYS,
   statusRank,
   STRIKE_ALERT_AT,
@@ -72,7 +75,7 @@ export async function sellerPickup(sellerId: string): Promise<Pickup | null> {
   return { name: p.name, area, directions: p.address ?? "", phone: p.whatsapp || p.phone || "", lat: p.lat, lng: p.lng };
 }
 
-export type Quote = { ok: true; riderKobo: number; feeId: string } | { ok: false; error: string };
+export type Quote = { ok: true; riderKobo: number; feeId: string; hours?: DeliveryHours } | { ok: false; error: string };
 
 /** Ask Chowdeck what a rider costs. Errors are turned into plain messages for students. */
 export async function quoteRider(pickup: Place, dropoff: Place, itemValueKobo: number, viewer: "buyer" | "seller" = "buyer"): Promise<Quote> {
@@ -80,7 +83,7 @@ export async function quoteRider(pickup: Place, dropoff: Place, itemValueKobo: n
   try {
     const fee = await getDeliveryFee({ pickup, dropoff, itemValueKobo });
     if (!Number.isInteger(fee.total_amount) || fee.total_amount <= 0) return { ok: false, error: "Chowdeck returned an invalid price. Try again." };
-    return { ok: true, riderKobo: fee.total_amount, feeId: String(fee.id) };
+    return { ok: true, riderKobo: fee.total_amount, feeId: String(fee.id), hours: fee.available_delivery_hours };
   } catch (error) {
     if (error instanceof ChowdeckError) {
       console.error("Chowdeck quote failed", error.status, error.message);
@@ -190,6 +193,12 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
       await undo();
       return { ok: false, error: quote.error };
     }
+    // Outside rider hours Chowdeck refuses every booking: say so before touching the wallet.
+    const hours = riderHoursCheck(quote.hours);
+    if (!hours.open) {
+      await undo();
+      return { ok: false, error: hours.message };
+    }
     const balance = await getWalletBalance();
     if (balance < quote.riderKobo) {
       await undo();
@@ -222,6 +231,7 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
   } catch (error) {
     await undo();
     console.error("Chowdeck booking failed", d.id, error);
+    if (error instanceof ChowdeckError && isClosedForOrders(error.message)) return { ok: false, error: "Chowdeck isn't taking bookings right now (riders work set hours, usually 8am to 9pm). Try again later." };
     return { ok: false, error: error instanceof ChowdeckError ? `Chowdeck couldn't book a rider: ${error.message}` : "Booking failed. Try again." };
   }
 
@@ -598,10 +608,15 @@ export async function sweepDeliveries() {
   const deadline = new Date(Date.now() - SELLER_REQUEST_DEADLINE_DAYS * 86_400_000);
   const stale = await db.select().from(deliveries).where(and(eq(deliveries.status, "awaiting_seller"), lt(deliveries.createdAt, deadline))).limit(25);
   for (const d of stale) {
-    const orders = await linkedOrders(d.id);
-    for (const o of orders) if (o.status === "paid") await refundOrder(o.id, "auto", `The seller didn't request a rider within ${SELLER_REQUEST_DEADLINE_DAYS} days.`);
-    await closeDelivery(d.id, "seller", `Seller didn't request a rider within ${SELLER_REQUEST_DEADLINE_DAYS} days.`);
-    report.autoCancelled++;
+    // One bad delivery must not stop the rest of the sweep (payouts, top-ups).
+    try {
+      const orders = await linkedOrders(d.id);
+      for (const o of orders) if (o.status === "paid") await refundOrder(o.id, "auto", `The seller didn't request a rider within ${SELLER_REQUEST_DEADLINE_DAYS} days.`);
+      await closeDelivery(d.id, "seller", `Seller didn't request a rider within ${SELLER_REQUEST_DEADLINE_DAYS} days.`);
+      report.autoCancelled++;
+    } catch (error) {
+      console.error("Auto-cancel failed", d.id, error);
+    }
   }
 
   const windowEnd = new Date(Date.now() - REDELIVERY_WINDOW_HOURS * 3_600_000);

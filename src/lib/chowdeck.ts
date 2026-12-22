@@ -6,7 +6,7 @@
  * (the docs also mention api.relay.chowdeck.com, which doesn't resolve). sk_test_ keys work there.
  */
 import "server-only";
-import { isValidChowdeckSignature } from "./delivery-rules";
+import { chowdeckAddressString, isValidChowdeckSignature } from "./delivery-rules";
 
 const BASE = (process.env.CHOWDECK_API_BASE || "https://api.chowdeck.com").replace(/\/$/, "");
 
@@ -64,10 +64,13 @@ export type Place = { area: string; lat?: number | null; lng?: number | null };
 function placeFields(prefix: "source" | "destination", p: Place) {
   return p.lat != null && p.lng != null
     ? { [`${prefix}_address`]: { latitude: p.lat, longitude: p.lng } }
-    : { [`${prefix}_address_string`]: p.area };
+    : { [`${prefix}_address_string`]: chowdeckAddressString(p.area) };
 }
 
-export type DeliveryFee = { id: number | string; total_amount: number; delivery_amount?: number; service_amount?: number; safety_fee?: number };
+/** Rider hours Chowdeck sends with each quote, e.g. { default: { opening: "0800", closing: "2100" } } (Lagos time). */
+export type DeliveryHours = Record<string, { opening?: string; closing?: string; is_open?: boolean } | undefined>;
+
+export type DeliveryFee = { id: number | string; total_amount: number; delivery_amount?: number; service_amount?: number; safety_fee?: number; available_delivery_hours?: DeliveryHours };
 
 export async function getDeliveryFee(input: { pickup: Place; dropoff: Place; itemValueKobo?: number }): Promise<DeliveryFee> {
   return call("/relay/delivery/fee", {

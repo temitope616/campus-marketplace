@@ -141,9 +141,12 @@ export async function updateAddressAction(_prev: FormState, formData: FormData):
   if (!parsed.success) return formError(parsed.error.issues[0]?.message ?? "Enter a valid address.", values);
   const area = String(formData.get("area") ?? "").trim().slice(0, 150);
   if (area && area.length < 3) return formError('Enter a street or area name, e.g. "Iba Road, Ojo".', values);
-  const lat = Number(formData.get("lat"));
-  const lng = Number(formData.get("lng"));
-  const pinned = formData.get("lat") !== "" && formData.get("lng") !== "" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  // A missing or empty field means "no GPS point" (Number(null) would be 0, a point in the sea).
+  const rawLat = formData.get("lat");
+  const rawLng = formData.get("lng");
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  const pinned = typeof rawLat === "string" && typeof rawLng === "string" && rawLat.trim() !== "" && rawLng.trim() !== "" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   await db
     .update(profiles)
     .set({ address: parsed.data, deliveryArea: area || null, addressLat: pinned ? lat : null, addressLng: pinned ? lng : null })

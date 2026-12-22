@@ -98,6 +98,36 @@ export const SELLER_REQUEST_DEADLINE_DAYS = 3;
 /** A failed delivery stays open this long for the buyer to pay for a redelivery before admins are told. */
 export const REDELIVERY_WINDOW_HOURS = 48;
 
+type Hours = Record<string, { opening?: string; closing?: string; is_open?: boolean } | undefined>;
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/** "0800" → "8am", "2130" → "9:30pm". */
+function clock(hhmm: string): string {
+  const h = Number(hhmm.slice(0, 2));
+  const m = hhmm.slice(2, 4);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}${m === "00" ? "" : `:${m}`}${h < 12 ? "am" : "pm"}`;
+}
+
+/**
+ * Are Chowdeck riders working right now (Lagos time)? Uses today's hours if Chowdeck sends them,
+ * otherwise "default". Missing or unreadable hours count as open, so Chowdeck has the final say.
+ * Returns the message to show when closed.
+ */
+export function riderHoursCheck(hours: Hours | undefined, now = new Date()): { open: true } | { open: false; message: string } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map((p) => [p.type, p.value]));
+  const day = String(parts.weekday).toLowerCase();
+  const today = hours?.[day] ?? hours?.default;
+  const valid = (t: unknown): t is string => typeof t === "string" && /^\d{4}$/.test(t);
+  if (!today || !valid(today.opening) || !valid(today.closing)) return { open: true };
+  const window = `${clock(today.opening)} to ${clock(today.closing)}`;
+  if (hours?.[day] && today.is_open === false) return { open: false, message: `Chowdeck riders aren't working today. Try again tomorrow (riders work ${window}).` };
+  const nowHm = `${parts.hour}${parts.minute}`;
+  if (nowHm >= today.opening && nowHm < today.closing) return { open: true };
+  const when = nowHm < today.opening ? `from ${clock(today.opening)}` : `tomorrow from ${clock((hours?.[DAYS[(DAYS.indexOf(day) + 1) % 7]] ?? today).opening ?? today.opening)}`;
+  return { open: false, message: `Chowdeck riders work ${window}. Request a rider again ${when}.` };
+}
+
 /** Our Chowdeck reference for a booking. Chowdeck refuses a reference twice, so each re-booking gets a new one. */
 export function deliveryReference(deliveryId: string, attempt: number) {
   return `${deliveryId}-${attempt}`;
@@ -143,4 +173,21 @@ export function friendlyQuoteError(message: string, viewer: "buyer" | "seller" =
       : "Chowdeck can't find or reach the buyer's area. Message the buyer in chat, or contact CampusCycle support.";
   }
   return "We couldn't get a delivery price from Chowdeck right now. Try again in a moment, or choose meetup.";
+}
+
+/**
+ * Typed areas are sent to Chowdeck's map search with the campus town added. Without it, vague names
+ * match far away (tested: "Unity Hostel" priced ₦15,200, "Unity Hostel, Ojo, Lagos" ₦2,800), and
+ * unknown text falls back to central Ojo instead of somewhere else in Nigeria.
+ */
+export function chowdeckAddressString(area: string): string {
+  const a = area.trim().replace(/[\s,]+$/, "");
+  if (/\blagos\b/i.test(a)) return a;
+  if (/\bojo\b/i.test(a)) return `${a}, Lagos`;
+  return `${a}, Ojo, Lagos`;
+}
+
+/** Chowdeck refuses bookings outside rider hours with this (or similar) wording. */
+export function isClosedForOrders(message: string): boolean {
+  return /not taking orders|closed|outside .*hours/i.test(message);
 }
