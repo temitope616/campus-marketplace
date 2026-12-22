@@ -48,6 +48,8 @@ npm run dev                  # http://localhost:3000
 4. Project → **Settings → Environment Variables**: add every other variable from `.env.local` (`BETTER_AUTH_SECRET`, SMTP, Cloudinary, Paystack). Set `NEXT_PUBLIC_SITE_URL` and `BETTER_AUTH_URL` to your live URL, e.g. `https://campuscycle.vercel.app`.
 5. **Deploy.** After changing environment variables, redeploy (Deployments → ⋯ → Redeploy).
 6. Paystack → Settings → API Keys & Webhooks → Webhook URL: `https://<your-domain>/api/paystack/webhook`.
+7. Chowdeck dashboard → Webhook URL: `https://<your-domain>/api/chowdeck/webhook`. Set `CHOWDECK_API_KEY` (and `CHOWDECK_WEBHOOK_SECRET` if Chowdeck gives one) on Vercel.
+8. cron-job.org → new job every 15 minutes: `GET https://<your-domain>/api/cron/deliveries` with header `Authorization: Bearer <CRON_SECRET>` (set `CRON_SECRET` on Vercel too).
 
 Database migrations are applied from your computer (`npm run db:migrate`), not during the Vercel build. Run them **before** deploying code that needs new tables.
 

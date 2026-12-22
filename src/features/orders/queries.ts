@@ -1,7 +1,7 @@
 import "server-only";
 import { aliasedTable, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { productImages, products, transactions, user } from "@/db/schema";
+import { deliveries, productImages, products, transactions, user } from "@/db/schema";
 
 const buyer = aliasedTable(user, "buyer_user");
 const seller = aliasedTable(user, "seller_user");
@@ -17,6 +17,7 @@ const orderColumns = {
   deliveryEarningKobo: transactions.deliveryEarningKobo,
   commissionKobo: transactions.commissionKobo,
   sellerPayoutKobo: transactions.sellerPayoutKobo,
+  penaltyKobo: transactions.penaltyKobo,
   deliveryAddress: transactions.deliveryAddress,
   deliveryPhone: transactions.deliveryPhone,
   sellerMarkedDeliveredAt: transactions.sellerMarkedDeliveredAt,
@@ -32,6 +33,24 @@ const orderColumns = {
   sellerEmail: seller.email,
   productId: products.id,
   productTitle: products.title,
+  delivery: {
+    id: deliveries.id,
+    status: deliveries.status,
+    trackingUrl: deliveries.trackingUrl,
+    pin: deliveries.pin,
+    reference: deliveries.reference,
+    pickupArea: deliveries.pickupArea,
+    pickupDirections: deliveries.pickupDirections,
+    dropoffArea: deliveries.dropoffArea,
+    dropoffDirections: deliveries.dropoffDirections,
+    dropoffPhone: deliveries.dropoffPhone,
+    pickedUpAt: deliveries.pickedUpAt,
+    deliveredAt: deliveries.deliveredAt,
+    failedAt: deliveries.failedAt,
+    statusNote: deliveries.statusNote,
+    createdAt: deliveries.createdAt,
+    sellerPenaltyKobo: deliveries.sellerPenaltyKobo,
+  },
   productImage: sql<string | null>`(SELECT ${productImages.publicId} FROM ${productImages} WHERE ${productImages.productId} = ${products.id} ORDER BY ${productImages.position} LIMIT 1)`,
 };
 
@@ -41,7 +60,8 @@ function base() {
     .from(transactions)
     .leftJoin(products, eq(products.id, transactions.productId))
     .leftJoin(buyer, eq(buyer.id, transactions.buyerId))
-    .leftJoin(seller, eq(seller.id, transactions.sellerId));
+    .leftJoin(seller, eq(seller.id, transactions.sellerId))
+    .leftJoin(deliveries, eq(deliveries.id, transactions.deliveryId));
 }
 
 export type OrderView = Awaited<ReturnType<typeof getUserOrders>>[number];

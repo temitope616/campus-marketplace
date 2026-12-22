@@ -19,7 +19,6 @@ const settingsSchema = z.object({
   commissionType: z.enum(["percent", "fixed"]),
   commissionRate: percent,
   commissionFixed: naira,
-  deliveryBaseFee: naira,
   deliveryEarningType: z.enum(["percent", "fixed"]),
   deliveryEarningRate: percent,
   deliveryEarningFixed: naira,
@@ -31,6 +30,9 @@ const settingsSchema = z.object({
   maxImagesPerListing: z.coerce.number().int().min(1).max(10),
   contactEmail: z.union([z.literal(""), z.email()]),
   contactPhone: z.string().trim().max(30),
+  chowdeckAutoTopUp: z.boolean(),
+  chowdeckTopUpThreshold: naira,
+  chowdeckTopUpAmount: naira.refine((k) => k >= 10_000, "The top-up amount must be at least ₦100."),
 });
 
 /** Fees and platform switches. Super admin only; every change is audited with before/after values. */
@@ -46,7 +48,6 @@ export async function updateSettingsAction(input: z.input<typeof settingsSchema>
     commissionType: d.commissionType,
     commissionRate: d.commissionRate.toFixed(2),
     commissionFixedKobo: d.commissionFixed,
-    deliveryBaseFeeKobo: d.deliveryBaseFee,
     deliveryEarningType: d.deliveryEarningType,
     deliveryEarningRate: d.deliveryEarningRate.toFixed(2),
     deliveryEarningFixedKobo: d.deliveryEarningFixed,
@@ -58,6 +59,9 @@ export async function updateSettingsAction(input: z.input<typeof settingsSchema>
     maxImagesPerListing: d.maxImagesPerListing,
     contactEmail: d.contactEmail || null,
     contactPhone: d.contactPhone || null,
+    chowdeckAutoTopUp: d.chowdeckAutoTopUp,
+    chowdeckTopUpThresholdKobo: d.chowdeckTopUpThreshold,
+    chowdeckTopUpAmountKobo: d.chowdeckTopUpAmount,
     updatedBy: guard.user.id,
   };
 

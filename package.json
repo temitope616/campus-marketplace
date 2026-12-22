@@ -13,7 +13,8 @@
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit",
     "admin:promote": "tsx scripts/make-super-admin.ts",
-    "test": "tsx tests/unit/fees.test.ts"
+    "chowdeck:quote": "tsx scripts/chowdeck-quote.ts",
+    "test": "tsx tests/unit/fees.test.ts && tsx tests/unit/delivery.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",

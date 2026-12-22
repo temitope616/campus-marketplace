@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DeliveryPicker, SummaryRow as Row } from "@/components/checkout/delivery-picker";
+import { DeliveryPicker, SummaryRow as Row, type Coords, type QuoteState } from "@/components/checkout/delivery-picker";
 import { PinDialog } from "@/components/shared/pin-dialog";
+import { quoteDeliveryAction } from "@/features/delivery/actions";
 import { createOrderAction } from "@/features/orders/actions";
 import { computeOrderFees, type FeeSettings } from "@/lib/fees";
 import { formatKobo, formatNaira } from "@/lib/money";
@@ -19,34 +20,65 @@ export function CheckoutForm({
   hasPin,
   offerId,
   savedAddress,
+  savedArea,
+  savedCoords,
   savedPhone,
   balanceKobo,
   fees,
-  autoReleaseDays,
 }: {
   product: { id: string; title: string; priceNaira: number; listPrice: number; chowdeck: boolean; stock: number };
   initialQuantity: number;
   hasPin: boolean;
   offerId: string;
   savedAddress: string;
+  savedArea: string;
+  savedCoords: Coords;
   savedPhone: string;
   balanceKobo: number;
   fees: FeeSettings;
-  autoReleaseDays: number;
 }) {
   const router = useRouter();
   const [quantity, setQuantity] = useState(initialQuantity);
   const [delivery, setDelivery] = useState<"meetup" | "chowdeck">("meetup");
-  // Delivery goes to the address saved on the buyer's profile automatically (editable for this order).
+  // Delivery details come from the buyer's profile automatically (editable for this order).
+  const [area, setArea] = useState(savedArea);
   const [address, setAddress] = useState(savedAddress);
   const [phone, setPhone] = useState(savedPhone);
+  const [coords, setCoords] = useState<Coords>(savedCoords);
   const [askPin, setAskPin] = useState(false);
+  // Live Chowdeck price for the rider, kept with the details it was quoted for.
+  const [quoted, setQuoted] = useState<{ key: string; riderKobo: number | null; error: string } | null>(null);
 
   const itemKobo = product.priceNaira * 100 * quantity;
-  const breakdown = computeOrderFees(itemKobo, delivery === "chowdeck", fees);
-  const deliveryOnly = computeOrderFees(itemKobo, true, fees);
+  const delivered = delivery === "chowdeck";
+  const canQuote = area.trim().length >= 3 || coords !== null;
+  // A quote only counts for the exact details it was asked for; anything else is still loading.
+  const quoteKey = delivered && canQuote ? JSON.stringify([area.trim(), coords?.lat ?? null, coords?.lng ?? null, quantity]) : null;
+  const current = quoteKey !== null && quoted?.key === quoteKey ? quoted : null;
+  const quoting = quoteKey !== null && current === null;
+  const riderKobo = current?.riderKobo ?? null;
+  const quoteError = current?.error ?? "";
+  const breakdown = computeOrderFees(itemKobo, delivered ? (riderKobo ?? 0) : 0, fees);
+  const deliveryTotal = breakdown.deliveryBaseKobo + breakdown.deliveryEarningKobo;
   const shortBy = Math.max(0, breakdown.totalKobo - balanceKobo);
   const setQty = (n: number) => setQuantity(Math.min(Math.max(1, n), product.stock));
+  const quote: QuoteState = quoting ? { state: "loading" } : quoteError ? { state: "error", message: quoteError } : riderKobo !== null ? { state: "ready", label: formatKobo(deliveryTotal) } : { state: "idle" };
+  const readyToPay = !delivered || (riderKobo !== null && !quoting && !quoteError);
+
+  // Ask Chowdeck for the price shortly after the buyer stops typing.
+  useEffect(() => {
+    if (quoteKey === null) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const res = await quoteDeliveryAction({ productId: product.id, quantity, offerId, area: area.trim(), lat: coords?.lat ?? null, lng: coords?.lng ?? null });
+      if (!live) return;
+      setQuoted(res.ok ? { key: quoteKey, riderKobo: res.riderKobo, error: "" } : { key: quoteKey, riderKobo: null, error: res.error });
+    }, 700);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [quoteKey, area, coords, quantity, product.id, offerId]);
 
   const step = shortBy > 0 ? 1 : 2; // 1 = top up needed, 2 = ready to pay
   return (
@@ -98,19 +130,22 @@ export function CheckoutForm({
       <DeliveryPicker
         delivery={delivery}
         onDelivery={setDelivery}
+        area={area}
+        onArea={setArea}
         address={address}
         onAddress={setAddress}
         phone={phone}
         onPhone={setPhone}
-        savedAddress={savedAddress}
-        deliveryLabel={formatKobo(deliveryOnly.deliveryBaseKobo + deliveryOnly.deliveryEarningKobo)}
+        coords={coords}
+        onCoords={setCoords}
+        quote={quote}
       />
 
       <section className="rounded-xl border border-border bg-card p-5 shadow-card">
         <h2 className="font-sans text-base font-semibold tracking-normal">Summary</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <Row label={quantity > 1 ? `Item (${quantity} × ${formatNaira(product.priceNaira)})` : "Item"} value={formatKobo(breakdown.itemKobo)} />
-          {delivery === "chowdeck" && <Row label="Delivery" value={formatKobo(breakdown.deliveryBaseKobo + breakdown.deliveryEarningKobo)} />}
+          {delivered && <Row label="Chowdeck delivery" value={riderKobo === null ? "—" : formatKobo(deliveryTotal)} />}
           <div className="border-t border-border pt-2">
             <Row label="Total" value={formatKobo(breakdown.totalKobo)} bold />
           </div>
@@ -121,7 +156,9 @@ export function CheckoutForm({
 
       <p className="flex items-start gap-2 rounded-lg bg-brand-tint px-3.5 py-3 text-sm text-accent-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-        The seller only gets paid after they mark the package as sent and you confirm you received it. If something&apos;s wrong, report it and we&apos;ll hold the money. If you don&apos;t respond within {autoReleaseDays} days of the seller sending it, payment is released automatically.
+        {delivered
+          ? "The seller only gets paid after the rider delivers the item to you (you give the rider your PIN). If something's wrong with it, report it within 24 hours and we'll hold the money."
+          : "The seller only gets paid after they hand the item over and you confirm you received it. If something's wrong, report it and we'll hold the money."}
       </p>
 
       {shortBy > 0 ? (
@@ -132,8 +169,8 @@ export function CheckoutForm({
           </Button>
         </div>
       ) : (
-        <Button className="h-12 w-full text-base" onClick={() => setAskPin(true)}>
-          Pay {formatKobo(breakdown.totalKobo)} from wallet
+        <Button className="h-12 w-full text-base" onClick={() => setAskPin(true)} disabled={!readyToPay}>
+          {readyToPay ? `Pay ${formatKobo(breakdown.totalKobo)} from wallet` : quoting ? "Getting delivery price…" : "Add your delivery area to see the price"}
         </Button>
       )}
 
@@ -145,8 +182,16 @@ export function CheckoutForm({
         description="Enter your 4-digit transaction PIN to pay from your wallet. The money is held safely until you confirm you received the item."
         confirmLabel="Pay now"
         onSubmit={async (pin) => {
-          const res = await createOrderAction({ productId: product.id, quantity, delivery, address, phone, offerId, pin });
-          if (!res.ok) return res;
+          const res = await createOrderAction({ productId: product.id, quantity, delivery, area: area.trim(), address, phone, lat: coords?.lat ?? null, lng: coords?.lng ?? null, riderKobo: riderKobo ?? undefined, offerId, pin });
+          if (!res.ok) {
+            // Chowdeck's price moved since we showed it: show the new price and let the buyer pay again.
+            if (res.riderKobo !== undefined && quoteKey !== null) {
+              setQuoted({ key: quoteKey, riderKobo: res.riderKobo, error: "" });
+              setAskPin(false);
+              toast.info(res.error);
+            }
+            return res;
+          }
           setAskPin(false);
           toast.success(res.message ?? "Paid");
           router.push("/dashboard/orders?tab=buying&paid=1");

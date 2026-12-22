@@ -139,9 +139,17 @@ export async function updateAddressAction(_prev: FormState, formData: FormData):
   const values = formValues(formData);
   const parsed = addressRule.safeParse(formData.get("address"));
   if (!parsed.success) return formError(parsed.error.issues[0]?.message ?? "Enter a valid address.", values);
-  await db.update(profiles).set({ address: parsed.data }).where(eq(profiles.userId, guard.user.id));
+  const area = String(formData.get("area") ?? "").trim().slice(0, 150);
+  if (area && area.length < 3) return formError('Enter a street or area name, e.g. "Iba Road, Ojo".', values);
+  const lat = Number(formData.get("lat"));
+  const lng = Number(formData.get("lng"));
+  const pinned = formData.get("lat") !== "" && formData.get("lng") !== "" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  await db
+    .update(profiles)
+    .set({ address: parsed.data, deliveryArea: area || null, addressLat: pinned ? lat : null, addressLng: pinned ? lng : null })
+    .where(eq(profiles.userId, guard.user.id));
   revalidatePath("/dashboard", "layout");
-  return formSuccess("Address saved. Deliveries will come here.");
+  return formSuccess("Address saved. Deliveries and pickups will use it.");
 }
 
 export async function updateNotificationPrefsAction(_prev: FormState, formData: FormData): Promise<FormState> {

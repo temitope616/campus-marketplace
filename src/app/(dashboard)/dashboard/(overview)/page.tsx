@@ -74,12 +74,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       <PushToggle variant="banner" />
 
-      {!user.profile.address && (
+      {(!user.profile.address || !user.profile.deliveryArea) && (
         <Link href="/dashboard/settings#address" className="mb-6 flex items-start gap-3 rounded-xl border border-primary/30 bg-brand-tint px-4 py-3 text-sm text-accent-foreground transition-colors hover:bg-brand-tint/70">
           <MapPin className="mt-0.5 size-4 shrink-0" />
           <span>
-            <span className="block font-semibold">Add your address</span>
-            Every account needs an address so Chowdeck deliveries can reach you. Tap to add it in Settings.
+            <span className="block font-semibold">{user.profile.address ? "Add the street or area of your address" : "Add your address"}</span>
+            {user.profile.address ? "Chowdeck riders find you by street or area (hostel names alone can't be found). Tap to add it in Settings." : "Every account needs an address so Chowdeck deliveries can reach you. Tap to add it in Settings."}
           </span>
         </Link>
       )}

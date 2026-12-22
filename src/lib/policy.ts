@@ -23,7 +23,7 @@ export const feeRules: FeeRule[] = [
   {
     who: "Buyer",
     what: "Pays the item price",
-    detail: "No service fee is added for buyers. If you choose Chowdeck delivery, you also pay the delivery fee shown at checkout.",
+    detail: "No service fee is added for buyers. If you choose Chowdeck delivery, you also pay the delivery price shown at checkout (Chowdeck's live rider price plus a small CampusCycle delivery fee).",
   },
   {
     who: "Seller",

@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DeliveryPicker, SummaryRow as Row } from "@/components/checkout/delivery-picker";
+import { DeliveryPicker, SummaryRow as Row, type Coords, type QuoteState } from "@/components/checkout/delivery-picker";
 import { ListingImage } from "@/components/listings/listing-image";
 import { PinDialog } from "@/components/shared/pin-dialog";
 import { removeFromCartAction, updateCartQuantityAction } from "@/features/cart/actions";
 import type { CartRow } from "@/features/cart/queries";
+import { quoteCartDeliveryAction } from "@/features/delivery/actions";
 import { checkoutCartAction } from "@/features/orders/actions";
 import { cartLines, type FeeSettings } from "@/lib/fees";
 import { formatKobo, formatNaira } from "@/lib/money";
@@ -21,6 +22,8 @@ export function CartView({
   paymentsOn,
   balanceKobo,
   savedAddress,
+  savedArea,
+  savedCoords,
   savedPhone,
   fees,
 }: {
@@ -29,29 +32,60 @@ export function CartView({
   paymentsOn: boolean;
   balanceKobo: number;
   savedAddress: string;
+  savedArea: string;
+  savedCoords: Coords;
   savedPhone: string;
   fees: FeeSettings;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [delivery, setDelivery] = useState<"meetup" | "chowdeck">("meetup");
+  const [area, setArea] = useState(savedArea);
   const [address, setAddress] = useState(savedAddress);
   const [phone, setPhone] = useState(savedPhone);
+  const [coords, setCoords] = useState<Coords>(savedCoords);
   const [askPin, setAskPin] = useState(false);
+  // Live Chowdeck price per seller (one rider per seller).
+  const [quoted, setQuoted] = useState<{ key: string; riderBySeller: Record<string, number> | null; error: string } | null>(null);
 
   const unavailable = (i: CartRow) => i.deleted || i.status !== "active" || i.stock < 1;
   const tooMany = (i: CartRow) => !unavailable(i) && i.quantity > i.stock;
   const blocked = items.some((i) => unavailable(i) || tooMany(i));
   const buyable = items.filter((i) => !unavailable(i));
 
+  const delivered = delivery === "chowdeck";
+  const canQuote = area.trim().length >= 3 || coords !== null;
+  const cartKey = buyable.map((i) => `${i.productId}:${i.quantity}`).join(",");
+  // A quote only counts for the exact details (and cart) it was asked for; anything else is still loading.
+  const quoteKey = delivered && canQuote && cartKey !== "" ? JSON.stringify([area.trim(), coords?.lat ?? null, coords?.lng ?? null, cartKey]) : null;
+  const current = quoteKey !== null && quoted?.key === quoteKey ? quoted : null;
+  const quoting = quoteKey !== null && current === null;
+  const riderBySeller = current?.riderBySeller ?? null;
+  const quoteError = current?.error ?? "";
   // Same pricing function the server uses, so this total is exactly what's charged.
-  const lines = cartLines(buyable, delivery === "chowdeck", fees);
+  const lines = cartLines(buyable, delivered ? (riderBySeller ?? {}) : null, fees);
   const itemsKobo = lines.reduce((s, l) => s + l.fees.itemKobo, 0);
   const deliveryKobo = lines.reduce((s, l) => s + l.fees.deliveryBaseKobo + l.fees.deliveryEarningKobo, 0);
   const totalKobo = itemsKobo + deliveryKobo;
   const sellers = new Set(buyable.map((i) => i.sellerId)).size;
-  const oneDelivery = cartLines(buyable.slice(0, 1), true, fees)[0]?.fees;
   const shortBy = Math.max(0, totalKobo - balanceKobo);
+  const quote: QuoteState = quoting ? { state: "loading" } : quoteError ? { state: "error", message: quoteError } : riderBySeller ? { state: "ready", label: sellers > 1 ? `${formatKobo(deliveryKobo)} for ${sellers} sellers` : formatKobo(deliveryKobo) } : { state: "idle" };
+  const readyToPay = !delivered || (riderBySeller !== null && !quoting && !quoteError);
+
+  // Ask Chowdeck for each seller's price shortly after the buyer stops typing (and when the cart changes).
+  useEffect(() => {
+    if (quoteKey === null) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const res = await quoteCartDeliveryAction({ area: area.trim(), lat: coords?.lat ?? null, lng: coords?.lng ?? null });
+      if (!live) return;
+      setQuoted(res.ok ? { key: quoteKey, riderBySeller: res.riderBySeller, error: "" } : { key: quoteKey, riderBySeller: null, error: res.error });
+    }, 700);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [quoteKey, area, coords]);
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     start(async () => {
@@ -111,13 +145,16 @@ export function CartView({
         <DeliveryPicker
           delivery={delivery}
           onDelivery={setDelivery}
+          area={area}
+          onArea={setArea}
           address={address}
           onAddress={setAddress}
           phone={phone}
           onPhone={setPhone}
-          savedAddress={savedAddress}
-          deliveryLabel={oneDelivery ? `${formatKobo(oneDelivery.deliveryBaseKobo + oneDelivery.deliveryEarningKobo)} per seller` : ""}
-          note={sellers > 1 ? `Your items come from ${sellers} sellers, so ${sellers} riders: one delivery fee per seller. Each seller books their own rider.` : undefined}
+          coords={coords}
+          onCoords={setCoords}
+          quote={quote}
+          note={sellers > 1 ? `Your items come from ${sellers} sellers, so ${sellers} riders: one delivery fee per seller. Each rider is booked when that seller has your items ready.` : undefined}
         />
       )}
 
@@ -125,7 +162,7 @@ export function CartView({
         <h2 className="font-sans text-base font-semibold tracking-normal">Summary</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <Row label={`Items (${buyable.reduce((s, i) => s + i.quantity, 0)} pieces)`} value={formatKobo(itemsKobo)} />
-          {delivery === "chowdeck" && <Row label={sellers > 1 ? `Delivery (${sellers} sellers)` : "Delivery"} value={formatKobo(deliveryKobo)} />}
+          {delivered && <Row label={sellers > 1 ? `Chowdeck delivery (${sellers} sellers)` : "Chowdeck delivery"} value={riderBySeller ? formatKobo(deliveryKobo) : "—"} />}
           <div className="border-t border-border pt-2">
             <Row label="Total" value={formatKobo(totalKobo)} bold />
           </div>
@@ -147,8 +184,8 @@ export function CartView({
           </Button>
         </div>
       ) : (
-        <Button className="h-12 w-full text-base" disabled={blocked || buyable.length === 0 || pending} onClick={() => setAskPin(true)}>
-          Pay {formatKobo(totalKobo)} for {buyable.length} item{buyable.length === 1 ? "" : "s"}
+        <Button className="h-12 w-full text-base" disabled={blocked || buyable.length === 0 || pending || !readyToPay} onClick={() => setAskPin(true)}>
+          {readyToPay ? `Pay ${formatKobo(totalKobo)} for ${buyable.length} item${buyable.length === 1 ? "" : "s"}` : quoting ? "Getting delivery prices…" : "Add your delivery area to see the price"}
         </Button>
       )}
 
@@ -160,8 +197,16 @@ export function CartView({
         description="Enter your 4-digit transaction PIN to pay for everything in your cart from your wallet."
         confirmLabel="Pay now"
         onSubmit={async (pin) => {
-          const res = await checkoutCartAction({ delivery, address, phone, pin });
-          if (!res.ok) return res;
+          const res = await checkoutCartAction({ delivery, area: area.trim(), address, phone, lat: coords?.lat ?? null, lng: coords?.lng ?? null, riderBySeller: riderBySeller ?? undefined, pin });
+          if (!res.ok) {
+            // Chowdeck's prices moved since we showed them: show the new ones and let the buyer pay again.
+            if (res.riderBySeller && quoteKey !== null) {
+              setQuoted({ key: quoteKey, riderBySeller: res.riderBySeller, error: "" });
+              setAskPin(false);
+              toast.info(res.error);
+            }
+            return res;
+          }
           setAskPin(false);
           toast.success(res.message ?? "Paid");
           window.dispatchEvent(new CustomEvent("cc:cart", { detail: 0 }));

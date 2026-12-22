@@ -15,8 +15,8 @@ export default function HowItWorksPage() {
           <li>Verify you&apos;re a LASU student with your matric number and a photo of your student ID, course form or school fees receipt.</li>
           <li>List your item with clear photos, a fair price and an honest description.</li>
           <li>Our team checks the listing (usually within a few hours), then it goes live.</li>
-          <li>Chat with buyers. When a buyer pays through CampusCycle, hand over the item (in person or by Chowdeck).</li>
-          <li>Once the buyer confirms they received it, the money — minus our commission — lands in your CampusCycle balance. Withdraw it to your bank any time.</li>
+          <li>Chat with buyers. When a buyer pays through CampusCycle, hand the item over in person, or, if they chose delivery, tap &quot;Request a rider&quot; when it&apos;s ready and CampusCycle books a Chowdeck rider to collect it.</li>
+          <li>Once the buyer confirms they received it (or a day after the rider delivers it), the money — minus our commission — lands in your CampusCycle balance. Withdraw it to your bank any time.</li>
         </ul>
       </section>
       <section>
@@ -26,7 +26,7 @@ export default function HowItWorksPage() {
           <li>Message the seller or make an offer — your phone number stays private.</li>
           <li>Buy one piece or several, or add items from different sellers to your cart and pay for them together.</li>
           <li>Top up your wallet and pay through CampusCycle with your 4-digit transaction PIN. Choose to meet on campus or get it delivered by Chowdeck.</li>
-          <li>The seller taps &quot;I&apos;ve sent the package out&quot;. When it reaches you, check the item, then tap &quot;I&apos;ve received it&quot;. If something is wrong, open a dispute and we hold the money while we look into it.</li>
+          <li>Meetup: the seller taps &quot;I&apos;ve sent the package out&quot;; check the item, then tap &quot;I&apos;ve received it&quot;. Delivery: track the rider from your order, and give them your delivery PIN once you have the item. If something is wrong, report it and we hold the money while we look into it.</li>
         </ul>
       </section>
       <section>

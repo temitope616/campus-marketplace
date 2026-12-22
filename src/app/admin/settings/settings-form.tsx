@@ -14,7 +14,6 @@ type Values = {
   commissionType: "percent" | "fixed";
   commissionRate: string;
   commissionFixed: string;
-  deliveryBaseFee: string;
   deliveryEarningType: "percent" | "fixed";
   deliveryEarningRate: string;
   deliveryEarningFixed: string;
@@ -26,6 +25,9 @@ type Values = {
   maxImagesPerListing: string;
   contactEmail: string;
   contactPhone: string;
+  chowdeckAutoTopUp: boolean;
+  chowdeckTopUpThreshold: string;
+  chowdeckTopUpAmount: string;
 };
 
 const input = "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm tabular outline-none focus:border-ring focus:ring-3 focus:ring-ring/15 disabled:opacity-60";
@@ -35,6 +37,7 @@ export function SettingsForm({ initial, canEdit }: { initial: Values; canEdit: b
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [example, setExample] = useState("50000");
+  const [exampleRider, setExampleRider] = useState("1500");
   const [pending, start] = useTransition();
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((prev) => ({ ...prev, [k]: value }));
 
@@ -42,14 +45,13 @@ export function SettingsForm({ initial, canEdit }: { initial: Values; canEdit: b
     commissionType: v.commissionType,
     commissionRate: n(v.commissionRate),
     commissionFixedKobo: Math.round(n(v.commissionFixed) * 100),
-    deliveryBaseFeeKobo: Math.round(n(v.deliveryBaseFee) * 100),
     deliveryEarningType: v.deliveryEarningType,
     deliveryEarningRate: n(v.deliveryEarningRate),
     deliveryEarningFixedKobo: Math.round(n(v.deliveryEarningFixed) * 100),
   };
   const exampleKobo = Math.max(100, Math.round(n(example))) * 100;
-  const meetup = computeOrderFees(exampleKobo, false, fees);
-  const delivered = computeOrderFees(exampleKobo, true, fees);
+  const meetup = computeOrderFees(exampleKobo, 0, fees);
+  const delivered = computeOrderFees(exampleKobo, Math.max(0, Math.round(n(exampleRider))) * 100, fees);
 
   function save() {
     start(async () => {
@@ -77,14 +79,11 @@ export function SettingsForm({ initial, canEdit }: { initial: Values; canEdit: b
           )}
         </Card>
 
-        <Card title="Delivery (Chowdeck)" description="Buyer pays base cost + your delivery earning. The base cost goes to the seller to pay the rider.">
-          <Field label="Base delivery cost (₦)" hint="Typical rider cost around campus">
-            <input className={input} inputMode="numeric" value={v.deliveryBaseFee} onChange={(e) => set("deliveryBaseFee", e.target.value)} />
-          </Field>
-          <p className="mt-4 mb-2 text-sm font-medium">Your earning on each delivery</p>
+        <Card title="Delivery (Chowdeck)" description="The buyer pays Chowdeck's live price for the rider plus your delivery earning. CampusCycle books and pays the rider from its Chowdeck wallet.">
+          <p className="mb-2 text-sm font-medium">Your earning on each delivery</p>
           <TypeToggle value={v.deliveryEarningType} onChange={(t) => set("deliveryEarningType", t)} />
           {v.deliveryEarningType === "percent" ? (
-            <Field label="Percentage of base cost (%)">
+            <Field label="Percentage of the rider price (%)">
               <input className={input} inputMode="decimal" value={v.deliveryEarningRate} onChange={(e) => set("deliveryEarningRate", e.target.value)} />
             </Field>
           ) : (
@@ -92,6 +91,18 @@ export function SettingsForm({ initial, canEdit }: { initial: Values; canEdit: b
               <input className={input} inputMode="numeric" value={v.deliveryEarningFixed} onChange={(e) => set("deliveryEarningFixed", e.target.value)} />
             </Field>
           )}
+        </Card>
+
+        <Card title="Chowdeck wallet top-ups" description="Chowdeck takes each rider's fee from CampusCycle's Chowdeck wallet when the rider is booked. When the balance drops below the threshold, a Paystack transfer sends the top-up amount from your Paystack balance.">
+          <Toggle label="Top up the Chowdeck wallet automatically" checked={v.chowdeckAutoTopUp} onChange={(c) => set("chowdeckAutoTopUp", c)} />
+          <div className="mt-1 grid gap-4 sm:grid-cols-2">
+            <Field label="Top up when the balance is below (₦)">
+              <input className={input} inputMode="numeric" value={v.chowdeckTopUpThreshold} onChange={(e) => set("chowdeckTopUpThreshold", e.target.value)} />
+            </Field>
+            <Field label="Amount to send each time (₦)" hint="At least ₦100. Fewer, larger top-ups cost fewer Paystack transfer fees.">
+              <input className={input} inputMode="numeric" value={v.chowdeckTopUpAmount} onChange={(e) => set("chowdeckTopUpAmount", e.target.value)} />
+            </Field>
+          </div>
         </Card>
 
         <Card title="Secure payments (escrow)">
@@ -137,8 +148,13 @@ export function SettingsForm({ initial, canEdit }: { initial: Values; canEdit: b
             Example item price (₦)
             <input className={cn(input, "mt-1")} inputMode="numeric" value={example} onChange={(e) => setExample(e.target.value)} />
           </label>
+          <label className="mt-3 block text-xs text-muted-foreground">
+            Example Chowdeck rider price (₦)
+            <input className={cn(input, "mt-1")} inputMode="numeric" value={exampleRider} onChange={(e) => setExampleRider(e.target.value)} />
+          </label>
           <Preview title="Meet on campus" f={meetup} />
           <Preview title="With Chowdeck delivery" f={delivered} />
+          <p className="mt-3 text-xs text-muted-foreground">With delivery, the rider price also passes through you to Chowdeck; it isn&apos;t earnings.</p>
         </div>
       </aside>
     </div>

@@ -110,24 +110,39 @@ An admin then compares the ID card, the live photo and the face taken at sign-up
 - **Forgot PIN**: Settings → "Forgot PIN? Reset by email". A one-time link is emailed to the account address. The new PIN can **only** be set from that link (`/dashboard/settings/reset-pin?token=…`), never inside the app without it. The link expires after 30 minutes, works once, and is stored only as a SHA-256 hash. Code: [src/lib/pin.ts](../src/lib/pin.ts), [src/features/wallet/pin-actions.ts](../src/features/wallet/pin-actions.ts).
 
 ### 2.4c "Sent out" before "Received"
-- After payment, the **seller** taps **"I've sent the package out"** once the item has left their hands (given to the Chowdeck rider, or handed over at the meetup).
-- Only **after** that can the **buyer** see and tap **"I've received it"**, which releases the money to the seller. The server enforces this too, not just the screen.
-- The auto-release clock (admin-set days, default 7) starts only when the seller marks the package as sent. An order that was never sent is never paid out automatically. The buyer can still report a problem at any time, and the seller can cancel and refund.
+- **Meetup orders:** after payment, the **seller** taps **"I've sent the package out"** once the item has left their hands. Only **after** that can the **buyer** see and tap **"I've received it"**, which releases the money to the seller. The server enforces this too, not just the screen. The auto-release clock (admin-set days, default 7) starts only when the seller marks it as sent.
+- **Delivery orders:** there is no "sent" button. The item counts as sent when Chowdeck reports the rider has **picked it up**, and the buyer can confirm only once Chowdeck reports it **delivered**. If the buyer doesn't confirm, the money is released **24 hours after delivery** (see §2.5).
+- An order that was never sent is never paid out automatically. The buyer can still report a problem at any time.
 
-### 2.5 Delivery is the buyer's choice
+### 2.5 Delivery is the buyer's choice (Chowdeck Relay)
 - Every listing supports both options. The **buyer** chooses at checkout:
   - **Meet on Ojo campus**: free; agree a public spot in chat.
-  - **Chowdeck delivery**: the rider brings the item to the buyer's **saved address** (pre-filled automatically and editable for that order). The rider's phone number is pre-filled from the buyer's WhatsApp number.
-- If the buyer chooses delivery and has not typed an address, the server uses the address saved on their profile.
-- The seller books the rider. The delivery fee is paid back to the seller when the buyer confirms receipt.
+  - **Chowdeck delivery**: CampusCycle books a Chowdeck rider through the **Chowdeck Relay API** and pays Chowdeck from its own Chowdeck wallet. Nobody uses the Chowdeck app.
+- **Addresses.** Chowdeck needs a place it can find on a map, so the main field is an **area or street** (e.g. "Iba Road, Ojo"; hostel names often can't be found). There is also an optional **"Directions for the rider"** (landmark, gate, room) sent as the rider's note, and an optional **"Use my current location"** button (GPS coordinates, shown with their accuracy). All three are saved on the profile (Settings → Delivery address) and pre-filled, and both the buyer (drop-off) and the seller (pickup) can change them **for one order** without changing their saved address.
+- **Price.** At checkout, CampusCycle asks Chowdeck for a live quote from the seller's pickup area to the buyer's drop-off. The buyer pays **rider cost + CampusCycle's delivery fee** (admin-set, default ₦200) upfront, held in escrow with the item price. Pay stays disabled until the quote is ready. If Chowdeck's price changed by the time the buyer pays, the new price is shown and the buyer pays again. If the price changes again when the rider is booked, **CampusCycle absorbs the difference**.
+- **Booking.** The **seller** taps **"Request a rider"** on the order when the item is ready (confirming or changing the pickup area, directions and phone). CampusCycle checks its Chowdeck wallet, re-quotes and books. Several items from the same seller in one cart share **one rider**. If the seller doesn't request a rider within **3 days**, the order is cancelled automatically, the buyer gets a full refund and the seller gets a strike.
+- **Tracking.** After booking, both people see the status and the Chowdeck **tracking link**. Only the **buyer** sees the 4-digit **delivery PIN**, which they give the rider at the door. Chowdeck also texts both phones (SMS + WhatsApp).
+- **Status updates** arrive by Chowdeck webhook (`/api/chowdeck/webhook`), with a scheduled check (`/api/cron/deliveries`) and a check whenever someone opens their orders, so a missed webhook can't leave an order stuck.
+- **Release.** Once Chowdeck reports it delivered, the seller is notified and the money is released when the buyer confirms, or automatically **24 hours** later unless the buyer reports a problem.
+- **Cancelling.** Only the **seller** can cancel, and only **until the rider picks the item up**. If a rider was already booked, CampusCycle cancels it with Chowdeck (Chowdeck refunds our wallet), the buyer gets a full refund, and the seller gets a strike. The buyer can't cancel; they can report a problem.
+- **Failed deliveries and fault.**
+
+  | What happened | Who's at fault by default | What it costs |
+  |---|---|---|
+  | Failed **before pickup** (seller not ready or unreachable) | Seller | The seller requests a rider again; the **re-booking cost comes off their payout**. Strike. |
+  | Failed **after pickup** (rider couldn't reach the buyer) | Buyer | The buyer can pay a **redelivery** from their wallet (with their PIN) within 48 hours. Otherwise an admin refunds the item only (the delivery fee isn't refunded). Strike. |
+  | Rider's fault | Rider | No penalty (admin sets this). |
+
+  Penalties only ever cover the **real cost** of the extra trip (no extra fine), and never more than the payout. Admins see Chowdeck's reason and can change who was at fault, which gives the penalty back.
+- **Strikes.** Each fault above is a strike. **3 strikes in 30 days** alerts the admins; suspending is the admins' decision (never automatic).
 
 ### 2.6 Fees: deposits and withdrawals carry only Paystack's fee
 | Money movement | Fee | Who pays |
 |---|---|---|
 | Wallet top-up (deposit) | **Only Paystack's card/bank fee.** CampusCycle adds nothing. | The person topping up. Works with either Paystack setting (Paystack → Settings → Preferences → transaction charges). **Recommended: the business pays the charges.** Then the Paystack page shows exactly the typed amount, and the wallet gets that amount minus the fee Paystack actually charged (read from Paystack after payment). If customers pay the charges instead, Paystack adds its fee on its own checkout page and the wallet gets the full typed amount. |
 | Withdrawal to bank | **Only Paystack's transfer fee** (Paystack's published tiers: ₦10 / ₦25 / ₦50). CampusCycle adds nothing. | Taken from the withdrawal; the bank receives amount − fee. |
-| Buying | No buyer service fee. Item price (+ delivery if chosen). | Buyer |
-| Selling | CampusCycle commission (admin-set, currently 5%), taken when the sale completes. | Seller |
+| Buying | No buyer service fee. Item price (+ rider cost + CampusCycle delivery fee, if delivery is chosen). | Buyer |
+| Selling | CampusCycle commission (admin-set, currently 5%), taken when the sale completes. A re-booking caused by a missed pickup also comes off the payout. | Seller |
 | Featured listing | Optional paid boost from the wallet. | Seller |
 
 **No fee figure is shown before paying.** Paystack's fee can vary by card, bank and channel, and showing one number on CampusCycle and another on Paystack would hurt trust. Screens say only that Paystack's fee is deducted and CampusCycle adds none. After a top-up, the notification shows the amount paid and the amount credited.
@@ -145,19 +160,19 @@ The fee logic lives in one file, [src/lib/fees.ts](../src/lib/fees.ts) (`deposit
 4. Open a listing → see how many are available, pick a quantity → **Buy now**, **Add to cart**, **Message the seller** or **Make an offer**.
 5. **Top up the wallet** at `/dashboard/wallet` with Paystack (card, bank, USSD or transfer).
 6. **Checkout** `/checkout/[id]` (one item, any quantity) or **`/cart`** (several items): choose **meetup or delivery**, review the summary, and pay from the wallet with the **transaction PIN**. The money is now held in escrow.
-7. Wait for the seller to tap **"I've sent the package out"** (the order shows "Waiting for seller", then "On its way").
-8. Receive the item → **Orders → "I've received it"**. The money is released to the seller. If there's a problem, **report it**: the money stays on hold while an admin decides. With no response, the money is released automatically the admin-set number of days (default 7) after the seller sent it.
+7. **Meetup:** wait for the seller to tap **"I've sent the package out"**. **Delivery:** wait for the seller to request a rider; then follow the tracking link and give the rider the **delivery PIN** shown on the order.
+8. Receive the item → **Orders → "I've received it"**. The money is released to the seller. If there's a problem, **report it**: the money stays on hold while an admin decides. With no response, the money is released automatically (meetup: the admin-set days after "sent", default 7; delivery: 24 hours after Chowdeck delivers).
 
 ### 3.2 Seller
 1. Sign up → **Profile → Student verification**: matric number + ID card + live photo.
 2. Wait for admin approval. You get a notification and push alert.
 3. **Sell** at `/sell`: photos (required), title, description, price (per piece), **quantity available**, condition, category, meet-up spot, contact preference → Submit. It waits for admin approval.
 4. Once approved it's live. Chat with buyers and accept or decline offers. Change price or quantity any time in **Edit listing**.
-5. When paid, arrange the meetup or book a Chowdeck rider to the buyer's address (shown in the order). Then tap **"I've sent the package out"**.
-6. After the buyer confirms, the money (minus commission, plus delivery fee if any) lands in the wallet → **Withdraw** to a bank account with your PIN (Paystack transfer fee only).
+5. When paid: **meetup** → arrange it in chat, then tap **"I've sent the package out"**. **Delivery** → tap **"Request a rider"** within 3 days when the item is ready, and be at the pickup spot when the rider comes.
+6. After the buyer confirms (or the auto-release), the money (item price minus commission, minus any re-booking cost) lands in the wallet → **Withdraw** to a bank account with your PIN (Paystack transfer fee only).
 
 ### 3.3 Account settings (`/dashboard/settings`)
-- Delivery address (edit any time)
+- Delivery address: area/street, optional directions for the rider, optional current location (edit any time)
 - Transaction PIN: create, change, or reset by email link
 - Phone notifications on/off for this device
 - Email notification preference
@@ -176,12 +191,13 @@ Open `/admin` (admins only). Sections:
 | **Sign-ups** | Every new account grouped by day (Lagos time), each with face photo, email, WhatsApp, **address**, department, verification method/status, and a **Delete** button. |
 | **Verifications** | The review workspace (details below). |
 | **Listing reviews** | Approve or reject pending listings; search all listings and delete any. |
-| **Orders & disputes** | Escrow orders; release or refund disputed ones. |
+| **Orders & disputes** | Escrow orders; release or refund disputed ones (or **refund item only** when a delivery fee was spent). Delivery orders link to their delivery. |
+| **Deliveries** | Chowdeck wallet balance (test/live badge), the top-up threshold and amount, the virtual account, **Top up now**, recent top-ups, and rider money (charged vs paid to Chowdeck). Tabs: **Needs attention** (failed, stuck or overdue), On the way, Waiting for seller, Delivered, Cancelled, **Strikes**, and **Webhooks & wallet log** (events not applied, and Chowdeck wallet history matched to our deliveries). Per delivery: refresh from Chowdeck, cancel the rider, change who was at fault. |
 | **Withdrawals** | Approve or reject withdrawal requests (if approval is on). |
 | **Revenue** | Commission, delivery earnings, featured sales, money held in escrow and wallets. |
-| **Users** | Every user with full details (face, email, WhatsApp, address, department, matric, listings, wallet). Search by name, email, WhatsApp or matric. **Suspend, ban, reactivate or delete.** |
+| **Users** | Strike badges. Every user with full details (face, email, WhatsApp, address, department, matric, listings, wallet). Search by name, email, WhatsApp or matric. **Suspend, ban, reactivate or delete.** |
 | **Reports** | Reports on listings and users. |
-| **Settings & fees** | Commission, delivery fees, auto-release days, withdrawal rules, max photos, contact details. Super admin only. |
+| **Settings & fees** | Commission, CampusCycle delivery fee, auto-release days, withdrawal rules, **Chowdeck auto top-up** (on/off, top up when below, amount to send), max photos, contact details. Super admin only. |
 | **Audit log** | Permanent record of every admin action. It can't be edited or deleted; a database trigger blocks that. |
 
 ### 4.1 Verification workspace (`/admin/verifications`)
@@ -238,9 +254,22 @@ All amounts are stored as whole **kobo** (integers) to avoid rounding errors. Ev
 1. The transaction PIN is checked first. A wrong PIN means nothing is charged.
 2. In one database transaction, the listing row is locked (`SELECT … FOR UPDATE`) and its `quantity` checked, so two buyers can never take the same last piece.
 3. The buyer's wallet is debited → `transactions` row (status `paid`, with `quantity`) → `products.quantity` goes down. At 0, the listing becomes `sold` (hidden). The cart is emptied.
-4. The seller taps "I've sent the package out" → `seller_marked_delivered_at` is set and the auto-release date starts.
-5. The buyer confirms (only possible after step 4) → `releaseOrder()` pays the seller (item − commission + delivery base) and records the platform's commission in `commissions`.
-6. Dispute → admin chooses release or refund. A refund puts the pieces back in stock. Auto-release after N days runs when orders pages are opened (no cron needed), only for orders that were sent.
+4. Meetup: the seller taps "I've sent the package out" → `seller_marked_delivered_at` is set and the auto-release date starts. Delivery: a `deliveries` row is created at payment (one per seller); pickup sets `seller_marked_delivered_at`, and delivery sets `auto_release_at` to 24 hours later.
+5. The buyer confirms (only possible after step 4, and for delivery only once delivered) → `releaseOrder()` pays the seller (item − commission − `penalty_kobo`) and records the platform's commission and delivery fee in `commissions`.
+6. Dispute → admin chooses release, refund, or refund item only. A refund puts the pieces back in stock (and cancels a booked rider first). Auto-release runs in the scheduled check and when orders pages are opened, only for orders that were sent.
+
+**Chowdeck delivery** ([src/features/delivery/service.ts](../src/features/delivery/service.ts), client [src/lib/chowdeck.ts](../src/lib/chowdeck.ts), pure rules [src/lib/delivery-rules.ts](../src/lib/delivery-rules.ts))
+1. Checkout: `quoteRider()` → `POST /relay/delivery/fee`. The server re-quotes when the order is placed and refuses if the price moved (the screen shows the new one).
+2. "Request a rider": `bookRider()` claims the delivery (`awaiting_seller`/`failed` → `booking`), re-quotes, checks `GET /relay/wallet/balance`, and calls `POST /relay/delivery` with reference `<delivery id>-<attempt>`, both contacts, item type (from the category), `estimated_order_amount` = item price, a random 4-digit `delivery_pin`, and SMS + WhatsApp notifications. If the wallet is too low, the seller is told to try shortly, admins get a push, and an auto top-up starts.
+3. Status: `applyDeliveryStatus()` only ever moves forward (`booked → awaiting_pickup → in_transit → delivered`; or `failed`/`cancelled`). Every webhook and sync is stored in `delivery_events`, deduplicated on reference + status, so Chowdeck's retries do nothing twice.
+4. Failure: `recordFault()` sets the default fault and a strike; a re-booking charges `transactions.penalty_kobo`; a redelivery is paid from the buyer's wallet (`wallet_entries` type `delivery`), refunded if Chowdeck refuses it.
+5. Webhook (`/api/chowdeck/webhook`): HMAC-SHA256 of the raw body, compared with `timingSafeEqual` against `x-chowdeck-signature`. Bad signatures get 401 and are **not** stored (only logged). Valid events are stored, answered with 200, and applied in the background with `after()`.
+6. Scheduled check (`GET /api/cron/deliveries`, `Authorization: Bearer <CRON_SECRET>`): `sweepDeliveries()` asks Chowdeck about every active delivery, auto-cancels orders with no rider request after 3 days, flags failed deliveries older than 48 hours to admins once, releases due orders, and tops up the Chowdeck wallet if low. Vercel functions don't stay running, so the timer comes from cron-job.org (every 15 minutes).
+
+**Funding the Chowdeck wallet** ([src/features/delivery/topup.ts](../src/features/delivery/topup.ts))
+- Chowdeck charges each booking to a prepaid wallet, topped up by bank transfer to the wallet's **virtual account** (shown in Admin → Deliveries).
+- `topUpIfLow()` runs after bookings and in the scheduled check. When the balance is below the admin-set **threshold** (default ₦10,000), it sends the admin-set **amount** (default ₦20,000) from the Paystack balance to the virtual account with a Paystack transfer (reference `CC-CDK-…`). The Paystack webhook marks it sent or failed (`chowdeck_top_ups`). An advisory lock and a 6-hour guard stop double top-ups. A super admin can also press **Top up now**.
+- **With Paystack test keys no real transfer is possible**, so the top-up is recorded as `skipped` and admins are asked to top up by hand.
 
 **Withdrawal**
 1. The user saves a bank account (name confirmed by Paystack) → enters an amount → enters the PIN.
@@ -315,13 +344,17 @@ src/
       signups/             sign-ups by date
       delete-user-button.tsx, delete-listing-button.tsx, review-actions.tsx …
     api/auth/[...all]      Better Auth handler
-    api/paystack/webhook   Paystack events
+    api/paystack/webhook   Paystack events (incl. Chowdeck top-up transfers)
+    api/chowdeck/webhook   Chowdeck delivery events (signed, stored, applied in the background)
+    api/cron/deliveries    Scheduled delivery check (cron-job.org, Bearer CRON_SECRET)
+    admin/deliveries/      Chowdeck wallet, deliveries, strikes, webhook log
     manifest.ts            Web App Manifest (home-screen install, iPhone push)
   components/
     forms/face-capture.tsx Camera capture (phone camera / webcam; liveOnly mode)
     shared/push-toggle.tsx "Turn on notifications" (card + banner)
     listings/, layout/, home/, ui/ …
   features/                Server logic per area: actions.ts (mutations), queries.ts (reads), schemas.ts (Zod)
+    delivery/              service.ts (quote, book, status, faults, sweep), topup.ts, actions.ts, queries.ts
     auth/  listings/  orders/  wallet/  messaging/ (incl. push-actions.ts)  profile/  admin/  settings/ …
   lib/
     fees.ts                ALL fee maths (deposit, withdrawal, order)
@@ -331,21 +364,25 @@ src/
     audit.ts               writeAudit(), notify(), pushLater(), pushAdminsLater()
     cloudinary.ts          Uploads, signed private URLs, deletes
     paystack.ts            Paystack API client
+    chowdeck.ts            Chowdeck Relay API client + webhook check
+    delivery-rules.ts      Pure delivery rules (status mapping, phone format, signature, deadlines)
     session.ts             getCurrentUser(), guardAction(), requireAdmin()
   db/schema/               Drizzle tables, one file per area
 public/
   sw.js                    Service worker for push
   icon-192.png, icon-512.png, apple-touch-icon.png
-drizzle/                   SQL migrations 0000 → 0009
+drizzle/                   SQL migrations 0000 → 0011
 scripts/seed.ts            Reference data (LASU, categories, Ojo locations, featured packages)
+scripts/chowdeck-quote.ts  Try the Chowdeck API: wallet, virtual account, one quote (npm run chowdeck:quote)
 tests/unit/fees.test.ts    Fee calculation tests
+tests/unit/delivery.test.ts Delivery rules tests
 ```
 
 ---
 
 ## 10. Database
 
-32 tables in Neon PostgreSQL, grouped by area:
+35 tables in Neon PostgreSQL, grouped by area:
 
 | Area | Tables |
 |---|---|
@@ -356,6 +393,7 @@ tests/unit/fees.test.ts    Fee calculation tests
 | Moderation | `reports`, `admin_audit_logs`, `platform_settings`, `app_rate_limits` |
 | Payments | `transactions` (escrow orders), `payments`, `commissions`, `featured_packages`, `featured_listings` |
 | Wallet | `wallets`, `wallet_entries` (ledger), `withdrawals`, `transaction_pins` |
+| Delivery | `deliveries` (one Chowdeck booking per seller per order group), `delivery_events` (every webhook and sync, deduplicated), `chowdeck_top_ups` |
 
 Important columns added recently:
 
@@ -371,6 +409,11 @@ Important columns added recently:
 | `transactions.quantity` | Pieces bought in the order (item amount = unit price × quantity) |
 | `transactions.seller_marked_delivered_at` | When the seller tapped "I've sent the package out"; the buyer can confirm only after this |
 | `cart_items.*` | A buyer's cart: (`user_id`, `product_id`) → `quantity` |
+| `profiles.delivery_area`, `address_lat`, `address_lng` | Area/street Chowdeck can find, plus optional GPS point; `profiles.address` is now the rider directions |
+| `transactions.delivery_id` | The delivery this order travels on (`delivery_method = chowdeck_relay`) |
+| `transactions.penalty_kobo` | Re-booking cost taken from the seller's payout |
+| `deliveries.*` | Status, attempt, reference, Chowdeck id, tracking URL, PIN, pickup/drop-off, charged vs Chowdeck cost, refunds, penalties, fault, timestamps |
+| `platform_settings.chowdeck_*` | Auto top-up on/off, threshold, amount, saved Paystack recipient |
 | `transaction_pins.*` | `pin_hash` (salted scrypt, never the PIN), `failed_attempts`, `locked_until`, `reset_code_hash` (SHA-256 of the emailed link token), `reset_expires_at` |
 
 Database-level protections: `CHECK` constraints (prices, non-negative balances, photo positions), unique matric number, one pending verification per user, generated full-text search column, an append-only trigger on `admin_audit_logs`, and foreign keys that keep money records (`RESTRICT`).
@@ -410,6 +453,11 @@ Set these in `.env.local` (local) and in Vercel → Project → Settings → Env
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | no | Web push public key (has a built-in fallback) |
 | `VAPID_PRIVATE_KEY` | **yes** | Web push private key. **Without it, push is silently off.** |
 | `VAPID_SUBJECT` | no | Optional `mailto:` contact for push services |
+| `CHOWDECK_API_KEY` | **yes** | Chowdeck Relay key (`sk_test_…` sandbox / `sk_live_…`). Without it, delivery checkout is off. |
+| `CHOWDECK_MERCHANT_REFERENCE` | no | Merchant reference from the Chowdeck dashboard (kept for support) |
+| `CHOWDECK_WEBHOOK_SECRET` | **yes** | Secret Chowdeck signs webhooks with. If empty, the API key is used. |
+| `CHOWDECK_API_BASE` | no | Defaults to `https://api.chowdeck.com` |
+| `CRON_SECRET` | **yes** | Long random string; the scheduled check must send `Authorization: Bearer <CRON_SECRET>` |
 
 Generate a new VAPID pair with `npx web-push generate-vapid-keys`. If you change the pair, every device has to turn notifications on again.
 
@@ -436,6 +484,8 @@ Without SMTP settings, confirmation links are printed in the terminal instead of
 2. **Before** deploying code that needs new columns or tables, run `npm run db:migrate` locally against the production database.
 3. After adding or changing environment variables on Vercel, **redeploy**.
 4. Paystack webhook URL: `https://<domain>/api/paystack/webhook`.
+5. Chowdeck webhook URL (Chowdeck dashboard): `https://<domain>/api/chowdeck/webhook`. For local testing use a tunnel (e.g. ngrok) to `localhost:3000`.
+6. Scheduled check: on cron-job.org, create a job every 15 minutes that calls `GET https://<domain>/api/cron/deliveries` with the header `Authorization: Bearer <CRON_SECRET>`.
 
 ## 15. Database migrations
 
@@ -452,13 +502,15 @@ Without SMTP settings, confirmation links are printed in the terminal instead of
 | 0008 | address_and_withdrawal_fee | `profiles.address`, `withdrawals.fee_kobo`, other campuses turned off |
 | 0009 | push_subscriptions | Web push devices |
 | 0010 | quantity_cart_pin | `products.quantity`, `transactions.quantity`, `cart_items`, `transaction_pins` |
+| 0011 | chowdeck_relay | `deliveries`, `delivery_events`, `chowdeck_top_ups`; delivery method `chowdeck_relay`; profile delivery area + GPS; `transactions.delivery_id` and `penalty_kobo`; auto top-up settings |
 
 To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --name <what>` → review the SQL → `npx drizzle-kit migrate`.
 
 ## 16. Testing
 
 - `npm run typecheck`, `npm run lint` and `npm run build` must pass before pushing.
-- `npm test`: unit tests for the fee maths.
+- `npm test`: unit tests for the fee maths and the delivery rules (status mapping, phone format, webhook signature, error wording).
+- `npm run chowdeck:quote -- "<from>" "<to>"`: one real call each to the Chowdeck wallet, virtual account and fee quote.
 - End-to-end checks were run with Playwright (Microsoft Edge) against the dev server for: sign-up with address and face, address update, ID-card-only verification form, buyer delivery choice with pre-filled address, admin verification workspace (phone + desktop, photo viewer, approve), admin user delete, manifest and service worker, and a real push subscription accepted by the push service (HTTP 201).
 - Cart / quantity / PIN / sent-received / withdrawal run (all passed): listing shows stock; quantity picker; add to cart and badge count; cart total; weak PIN refused; PIN saved only as a hash; wrong PIN refused with no money moved; cart creates one order per item; stock goes down and sold-out items are hidden; buyer can't confirm before "sent"; seller marks sent; buyer confirms and seller is paid; Buy now with quantity 3; seller restocks by editing the quantity; refund restores stock; test-bank withdrawal with PIN and admin approval; PIN change; reset by email link (bad link refused, link works once).
 - Desktop marketplace filter: on a 1366×768 laptop the filter panel stays pinned under the header while 1,500px of listings scroll.
@@ -472,6 +524,8 @@ To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --nam
 | Approve listings | Admin → Listing reviews |
 | Remove a user | Admin → Users → Delete (or Ban if they have money/open orders) |
 | Change commission / delivery fee | Admin → Settings & fees (super admin) |
+| Chowdeck wallet, failed deliveries, strikes | Admin → Deliveries |
+| Change Chowdeck top-up threshold or amount | Admin → Settings & fees → Chowdeck auto top-up |
 | Add a meet-up spot | `campus_locations` table (Neon console or `npm run db:studio`) |
 | Check money | Admin → Revenue |
 | Investigate an action | Admin → Audit log |
@@ -493,12 +547,16 @@ To change the schema: edit `src/db/schema/*` → `npx drizzle-kit generate --nam
 | Withdrawal requested but not sent | "Require approval" is on: approve it in Admin → Withdrawals |
 | "Too many wrong PINs" | Wait 30 minutes, or Settings → Transaction PIN → Forgot PIN? Reset by email |
 | Buyer can't see "I've received it" | The seller hasn't tapped "I've sent the package out" yet; that's intentional |
+| "Couldn't book a rider right now" | Chowdeck wallet too low: check Admin → Deliveries, top up the virtual account (test keys can't auto top-up) |
+| Delivery checkout says the area can't be found | Chowdeck can't place it on a map: use a street or area, or "Use my current location" |
+| Delivery status never changes | Chowdeck webhook URL not set or wrong secret (Admin → Deliveries → Webhooks & wallet log); the cron-job.org check also catches it |
 | Build error about `new Date()` in a component | Cache Components rule: move it into a `"use cache"` function or behind Suspense |
 
 ## 19. Change history
 
 | Date | Change |
 |---|---|
+| Dec 2026 | Chowdeck Relay delivery: live quotes at checkout, seller "Request a rider", tracking link and buyer-only PIN, signed webhook + scheduled check, 24-hour release after delivery, seller-only cancel until pickup, failed-delivery faults with cost-only penalties and strikes, buyer redelivery, Chowdeck wallet auto top-up from Paystack (admin-set threshold and amount), Admin → Deliveries. The old flow (seller books the rider in the Chowdeck app and is refunded) is removed. |
 | Dec 2026 | Quantity per listing (price × quantity, stock tracking, restock by editing); cart with one-step payment; 4-digit transaction PIN (hashed, lockout, email-link reset) for payments and withdrawals; seller "I've sent the package out" before buyer "I've received it"; withdrawals testable in Paystack test mode (test bank 001); desktop marketplace filter stays pinned while listings scroll. |
 | Dec 2026 | Wallet page credits any successful top-up the webhook missed; Paystack return link follows the real site address. |
 | Dec 2026 | Wallet and Orders added to the header and phone menus. Top-ups charge exactly the typed amount, with Paystack's real fee deducted; no fee figures shown in advance. |

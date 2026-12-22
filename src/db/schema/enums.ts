@@ -83,7 +83,35 @@ export const paymentPurpose = pgEnum("payment_purpose", ["featured_listing", "ma
 /** How a platform fee is calculated: a percentage, or a fixed naira amount. */
 export const feeType = pgEnum("fee_type", ["percent", "fixed"]);
 
-export const deliveryMethod = pgEnum("delivery_method", ["meetup", "chowdeck"]);
+/**
+ * meetup: buyer and seller meet on campus.
+ * chowdeck: OLD flow (the seller booked a rider themselves and was reimbursed). Kept for old orders only.
+ * chowdeck_relay: CampusCycle books the Chowdeck rider through the Relay API and pays Chowdeck itself.
+ */
+export const deliveryMethod = pgEnum("delivery_method", ["meetup", "chowdeck", "chowdeck_relay"]);
+
+/**
+ * Chowdeck delivery lifecycle (separate from the money state on the order):
+ * awaiting_seller → booking → requested → awaiting_pickup → in_transit → arrived → delivered
+ * failed (rider couldn't complete it; can be re-booked) · cancelled (ended for good)
+ */
+export const deliveryStatus = pgEnum("delivery_status", [
+  "awaiting_seller",
+  "booking",
+  "requested",
+  "awaiting_pickup",
+  "in_transit",
+  "arrived",
+  "delivered",
+  "failed",
+  "cancelled",
+]);
+
+/** Who caused a failed or cancelled delivery. Each fault is a strike against that user. */
+export const deliveryFault = pgEnum("delivery_fault", ["seller", "buyer", "rider"]);
+
+/** Automatic Paystack transfers that fund CampusCycle's Chowdeck Relay wallet. */
+export const topUpStatus = pgEnum("top_up_status", ["pending", "success", "failed", "skipped"]);
 
 export const walletEntryType = pgEnum("wallet_entry_type", [
   "deposit",
@@ -94,6 +122,7 @@ export const walletEntryType = pgEnum("wallet_entry_type", [
   "withdrawal_reversal",
   "adjustment",
   "featured", // seller paid from wallet to promote a listing
+  "delivery", // buyer paid for a Chowdeck redelivery
 ]);
 
 export const withdrawalStatus = pgEnum("withdrawal_status", ["pending", "processing", "success", "failed", "rejected"]);

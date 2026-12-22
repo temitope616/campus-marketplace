@@ -19,9 +19,13 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Your address, security and notification preferences." />
       <div className="space-y-6">
-        <SectionCard title="Delivery address" description={user.profile.address ? "When you choose Chowdeck delivery, the rider brings your item here." : "Add your address so deliveries can reach you."}>
+        <SectionCard title="Delivery address" description={user.profile.address ? "Chowdeck riders bring your purchases here and collect your sales from here. You can change it for any single order." : "Add your address so deliveries can reach you."}>
           <div id="address" className="scroll-mt-24">
-            <AddressForm address={user.profile.address} />
+            <AddressForm
+              address={user.profile.address}
+              area={user.profile.deliveryArea}
+              coords={user.profile.addressLat != null && user.profile.addressLng != null ? { lat: user.profile.addressLat, lng: user.profile.addressLng } : null}
+            />
           </div>
         </SectionCard>
 

@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -67,8 +68,13 @@ export const profiles = pgTable(
     whatsappEnabled: boolean().notNull().default(false),
     /** WhatsApp number given at sign-up (private; shown to admins only). */
     whatsappNumber: text(),
-    /** Home / hostel address given at sign-up. Used automatically for deliveries; editable in settings. */
+    /** Hostel / home address given at sign-up (hostel, room, landmark). Sent to Chowdeck riders as directions. */
     address: text(),
+    /** Street or area Chowdeck can find on a map, e.g. "Iba Road, Ojo". Hostel names alone can't be found. */
+    deliveryArea: text(),
+    /** Optional GPS pin from "Use my current location". Used instead of the area when present. */
+    addressLat: doublePrecision(),
+    addressLng: doublePrecision(),
     /** Face photo taken at sign-up. PRIVATE Cloudinary upload, viewed by admins via signed URL. */
     signupSelfiePublicId: text(),
     /** Set only when an admin approves a verification request. */

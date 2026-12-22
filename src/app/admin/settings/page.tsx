@@ -20,7 +20,6 @@ export default async function AdminSettingsPage() {
           commissionType: s.commissionType,
           commissionRate: String(s.commissionRate),
           commissionFixed: String(s.commissionFixedKobo / 100),
-          deliveryBaseFee: String(s.deliveryBaseFeeKobo / 100),
           deliveryEarningType: s.deliveryEarningType,
           deliveryEarningRate: String(s.deliveryEarningRate),
           deliveryEarningFixed: String(s.deliveryEarningFixedKobo / 100),
@@ -32,6 +31,9 @@ export default async function AdminSettingsPage() {
           maxImagesPerListing: String(s.maxImagesPerListing),
           contactEmail: s.contactEmail ?? "",
           contactPhone: s.contactPhone ?? "",
+          chowdeckAutoTopUp: s.chowdeckAutoTopUp,
+          chowdeckTopUpThreshold: String(s.chowdeckTopUpThresholdKobo / 100),
+          chowdeckTopUpAmount: String(s.chowdeckTopUpAmountKobo / 100),
         }}
       />
       <PackagesForm packages={packages} canEdit={admin.isSuperAdmin} />

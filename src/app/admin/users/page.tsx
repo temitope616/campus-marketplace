@@ -1,9 +1,12 @@
 import Form from "next/form";
 import { Search } from "lucide-react";
 import { searchUsers } from "@/features/admin/manage-queries";
+import { getStrikeCounts } from "@/features/delivery/queries";
+import { STRIKE_ALERT_AT, STRIKE_WINDOW_DAYS } from "@/lib/delivery-rules";
 import { formatDate } from "@/lib/format";
 import { formatKobo } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
+import { cn } from "@/lib/utils";
 import { UserControls } from "../admin-controls";
 import { DeleteUserButton } from "../delete-user-button";
 import { WhatsAppLink } from "../private-photo";
@@ -15,6 +18,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
   const users = await searchUsers(q);
+  const strikes = await getStrikeCounts(users.map((u) => u.id));
 
   return (
     <>
@@ -27,6 +31,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       <ul className="mt-4 space-y-3">
         {users.map((u) => {
           const suspended = u.banned && (!u.banExpires || u.banExpires > new Date());
+          const st = strikes.get(u.id);
+          const strikeTotal = (st?.asSeller ?? 0) + (st?.asBuyer ?? 0);
           return (
             <li key={u.id} className="rounded-xl border border-border bg-card p-4 shadow-card">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -45,6 +51,14 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                     {u.verification === "verified" && <span className="rounded bg-brand-tint px-1.5 py-0.5 text-[0.6875rem] font-semibold text-accent-foreground">verified student</span>}
                     {u.verification === "pending" && <span className="rounded bg-warning-tint px-1.5 py-0.5 text-[0.6875rem] font-semibold text-warning">verification waiting</span>}
                     {suspended && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-destructive">{u.banExpires ? `suspended until ${formatDate(u.banExpires)}` : "banned"}</span>}
+                    {strikeTotal > 0 && (
+                      <span
+                        title={`Delivery strikes in the last ${STRIKE_WINDOW_DAYS} days`}
+                        className={cn("rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold", strikeTotal >= STRIKE_ALERT_AT ? "bg-destructive/10 text-destructive" : "bg-warning-tint text-warning")}
+                      >
+                        {strikeTotal} delivery strike{strikeTotal === 1 ? "" : "s"} ({st?.asSeller ?? 0} as seller, {st?.asBuyer ?? 0} as buyer)
+                      </span>
+                    )}
                     {!u.emailVerified && <span className="rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">email not confirmed</span>}
                   </p>
                   <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">

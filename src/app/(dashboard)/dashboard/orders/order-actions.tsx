@@ -11,7 +11,26 @@ import { confirmReceivedAction, markDeliveredAction, openDisputeAction, sellerCa
 
 type Kind = "confirm" | "dispute" | "cancel" | "sent" | null;
 
-export function OrderActions({ orderId, role, delivered }: { orderId: string; role: "buyer" | "seller"; delivered: boolean }) {
+/**
+ * @param delivered the buyer may confirm receipt (seller marked it sent, or the rider delivered it)
+ * @param manualSend the seller marks "sent" themselves (meetups); Chowdeck orders update on pickup
+ * @param canCancel the seller may still cancel (for Chowdeck: until the rider picks it up)
+ */
+export function OrderActions({
+  orderId,
+  role,
+  delivered,
+  manualSend = true,
+  canCancel = true,
+  cancelNote,
+}: {
+  orderId: string;
+  role: "buyer" | "seller";
+  delivered: boolean;
+  manualSend?: boolean;
+  canCancel?: boolean;
+  cancelNote?: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [dialog, setDialog] = useState<Kind>(null);
@@ -45,14 +64,16 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
         </>
       ) : (
         <>
-          {!delivered && (
+          {manualSend && !delivered && (
             <Button size="sm" onClick={() => setDialog("sent")} disabled={pending}>
               <Truck data-icon="inline-start" /> I&apos;ve sent the package out
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => setDialog("cancel")} disabled={pending}>
-            Cancel &amp; refund
-          </Button>
+          {canCancel && (
+            <Button size="sm" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/8" onClick={() => setDialog("cancel")} disabled={pending}>
+              Cancel &amp; refund
+            </Button>
+          )}
         </>
       )}
 
@@ -69,7 +90,7 @@ export function OrderActions({ orderId, role, delivered }: { orderId: string; ro
                   ? "The money stays on hold while our team looks into it. Tell us what went wrong."
                   : dialog === "sent"
                     ? "Only tap this once the item has left your hands (given to the Chowdeck rider, or handed to the buyer at the meetup). The buyer will then be asked to confirm they received it, and you get paid when they do."
-                    : "The buyer will get a full refund and the pieces go back on sale."}
+                    : (cancelNote ?? "The buyer will get a full refund and the pieces go back on sale.")}
             </DialogDescription>
           </DialogHeader>
           {dialog === "dispute" && (

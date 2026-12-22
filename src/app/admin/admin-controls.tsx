@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { moderateUserAction, resolveReportAction } from "@/features/admin/manage-actions";
 import { resolveDisputeAction } from "@/features/orders/actions";
+import { adminCancelRiderAction, adminRefreshDeliveryAction, adminSetFaultAction, adminTopUpNowAction } from "@/features/delivery/actions";
 import { reviewWithdrawalAction } from "@/features/wallet/actions";
 
 type R = { ok: boolean; message?: string; error?: string };
@@ -84,7 +85,7 @@ function NoteDialog({
   );
 }
 
-export function DisputeControls({ orderId }: { orderId: string }) {
+export function DisputeControls({ orderId, hasDeliveryFee = false }: { orderId: string; hasDeliveryFee?: boolean }) {
   return (
     <div className="flex flex-wrap gap-2">
       <NoteDialog
@@ -102,7 +103,68 @@ export function DisputeControls({ orderId }: { orderId: string }) {
         destructive
         onSubmit={(note) => resolveDisputeAction(orderId, "refund", note)}
       />
+      {hasDeliveryFee && (
+        <NoteDialog
+          trigger={(o) => <Button size="sm" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/8" onClick={o}>Refund item only</Button>}
+          title="Refund the item but keep the delivery fee?"
+          description="For a failed delivery that was the buyer's fault (couldn't be reached, wrong address). The item price returns to the buyer; the rider fee they paid is kept because Chowdeck was already paid."
+          confirm="Refund item only"
+          destructive
+          onSubmit={(note) => resolveDisputeAction(orderId, "refund_item", note)}
+        />
+      )}
     </div>
+  );
+}
+
+/** Admin tools for one Chowdeck delivery. */
+export function DeliveryControls({ deliveryId, canRefresh, canCancel, fault }: { deliveryId: string; canRefresh: boolean; canCancel: boolean; fault: "seller" | "buyer" | "rider" | null }) {
+  const { pending, run } = useRun();
+  const [choice, setChoice] = useState<"seller" | "buyer" | "rider" | "none">(fault ?? "none");
+  return (
+    <div className="flex flex-wrap gap-2">
+      {canRefresh && (
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => adminRefreshDeliveryAction(deliveryId))}>
+          {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
+          Refresh from Chowdeck
+        </Button>
+      )}
+      {canCancel && (
+        <NoteDialog
+          trigger={(o) => <Button size="sm" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/8" onClick={o}>Cancel rider</Button>}
+          title="Cancel the booked rider?"
+          description="Only possible before pickup; Chowdeck refunds the wallet. The orders stay held: then refund or release them on Orders & disputes."
+          confirm="Cancel rider"
+          destructive
+          onSubmit={(note) => adminCancelRiderAction(deliveryId, note)}
+        />
+      )}
+      <NoteDialog
+        trigger={(o) => <Button size="sm" variant="outline" onClick={o}>{fault ? `Fault: ${fault}` : "Set fault"}</Button>}
+        title="Who was at fault?"
+        description="Each fault is a delivery strike. Clearing a seller's fault gives their re-booking penalty back."
+        confirm="Save"
+        extra={
+          <select value={choice} onChange={(e) => setChoice(e.target.value as typeof choice)} aria-label="Fault" className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm">
+            <option value="none">Nobody (no strike)</option>
+            <option value="seller">Seller (wasn&apos;t ready / cancelled)</option>
+            <option value="buyer">Buyer (couldn&apos;t be reached / wrong address)</option>
+            <option value="rider">Rider / Chowdeck</option>
+          </select>
+        }
+        onSubmit={(note) => adminSetFaultAction(deliveryId, choice, note)}
+      />
+    </div>
+  );
+}
+
+export function TopUpNowButton() {
+  const { pending, run } = useRun();
+  return (
+    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => adminTopUpNowAction())}>
+      {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
+      Top up now
+    </Button>
   );
 }
 

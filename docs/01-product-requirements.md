@@ -32,8 +32,8 @@ The MVP focuses on **listing, discovery, communication and moderation**. Buyers 
 - G6. The system is secure by default: server‑side authorisation on every data access, database constraints as a second line of defence, server‑side validation, no secrets in the browser.
 
 ### Non‑Goals (MVP)
-- Holding buyer funds, escrow or paying out sellers.
-- Delivery/logistics.
+- ~~Holding buyer funds, escrow or paying out sellers.~~ Added after the MVP (wallet + escrow, Dec 2026).
+- ~~Delivery/logistics.~~ Added after the MVP (Chowdeck Relay delivery, Dec 2026; see the software documentation §2.5).
 - Native mobile apps (the web app is mobile‑first and installable as a PWA later).
 - Multiple universities live at launch (the data model supports it; only LASU is enabled).
 

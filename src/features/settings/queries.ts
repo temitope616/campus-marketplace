@@ -16,6 +16,9 @@ export type PlatformSettings = FeeSettings & {
   autoReleaseDays: number;
   withdrawalsRequireApproval: boolean;
   minWithdrawalKobo: number;
+  chowdeckAutoTopUp: boolean;
+  chowdeckTopUpThresholdKobo: number;
+  chowdeckTopUpAmountKobo: number;
 };
 
 const defaults: PlatformSettings = {
@@ -32,10 +35,12 @@ const defaults: PlatformSettings = {
   commissionType: "percent",
   commissionRate: 5,
   commissionFixedKobo: 0,
-  deliveryBaseFeeKobo: 150_000,
   deliveryEarningType: "fixed",
   deliveryEarningRate: 0,
   deliveryEarningFixedKobo: 20_000,
+  chowdeckAutoTopUp: true,
+  chowdeckTopUpThresholdKobo: 1_000_000,
+  chowdeckTopUpAmountKobo: 2_000_000,
 };
 
 /** Platform settings, cached and refreshed when an admin saves settings (tag "settings"). */
@@ -65,9 +70,11 @@ export async function readSettings(): Promise<PlatformSettings> {
     commissionType: row.commissionType,
     commissionRate: Number(row.commissionRate),
     commissionFixedKobo: row.commissionFixedKobo,
-    deliveryBaseFeeKobo: row.deliveryBaseFeeKobo,
     deliveryEarningType: row.deliveryEarningType,
     deliveryEarningRate: Number(row.deliveryEarningRate),
     deliveryEarningFixedKobo: row.deliveryEarningFixedKobo,
+    chowdeckAutoTopUp: row.chowdeckAutoTopUp,
+    chowdeckTopUpThresholdKobo: row.chowdeckTopUpThresholdKobo,
+    chowdeckTopUpAmountKobo: row.chowdeckTopUpAmountKobo,
   };
 }

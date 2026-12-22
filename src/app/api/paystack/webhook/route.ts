@@ -7,6 +7,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isValidWebhookSignature } from "@/lib/paystack";
 import { fulfilDeposit, settleWithdrawal } from "@/features/wallet/service";
+import { settleTopUp, TOP_UP_PREFIX } from "@/features/delivery/topup";
 
 export async function POST(request: NextRequest) {
   const raw = await request.text();
@@ -26,9 +27,13 @@ export async function POST(request: NextRequest) {
     if (event.event === "charge.success" && reference) {
       await fulfilDeposit(reference);
     } else if (event.event === "transfer.success" && reference) {
-      await settleWithdrawal(reference, "success");
+      // Transfers are either user withdrawals or our own Chowdeck wallet top-ups.
+      if (reference.startsWith(TOP_UP_PREFIX)) await settleTopUp(reference, "success");
+      else await settleWithdrawal(reference, "success");
     } else if ((event.event === "transfer.failed" || event.event === "transfer.reversed") && reference) {
-      await settleWithdrawal(reference, "failed", event.data.reason || event.data.gateway_response || "Transfer failed");
+      const why = event.data.reason || event.data.gateway_response || "Transfer failed";
+      if (reference.startsWith(TOP_UP_PREFIX)) await settleTopUp(reference, "failed", why);
+      else await settleWithdrawal(reference, "failed", why);
     }
   } catch (error) {
     console.error("Paystack webhook error", event.event, reference, error);

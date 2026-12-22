@@ -33,6 +33,9 @@ export type CurrentUser = {
     phone: string | null;
     whatsappNumber: string | null;
     address: string | null;
+    deliveryArea: string | null;
+    addressLat: number | null;
+    addressLng: number | null;
     whatsappEnabled: boolean;
     emailNotifications: boolean;
     deletionRequestedAt: Date | null;
@@ -57,6 +60,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       phone: profiles.phone,
       whatsappNumber: profiles.whatsappNumber,
       address: profiles.address,
+      deliveryArea: profiles.deliveryArea,
+      addressLat: profiles.addressLat,
+      addressLng: profiles.addressLng,
       whatsappEnabled: profiles.whatsappEnabled,
       emailNotifications: profiles.emailNotifications,
       deletionRequestedAt: profiles.deletionRequestedAt,

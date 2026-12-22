@@ -87,9 +87,9 @@ export const platformSettings = pgTable(
     /** Percent, e.g. 5.00 = 5%. */
     commissionRate: numeric({ precision: 5, scale: 2 }).notNull().default("5.00"),
     commissionFixedKobo: integer().notNull().default(0),
-    /** Delivery: base cost paid to the seller who books the rider... */
+    /** UNUSED since Chowdeck Relay: the rider cost is now a live Chowdeck quote. Kept for old data. */
     deliveryBaseFeeKobo: integer().notNull().default(150000),
-    /** ...plus the platform's earning on each delivery (percentage of base OR fixed). */
+    /** The platform's earning on each delivery, on top of the Chowdeck quote (percentage of the quote OR fixed). */
     deliveryEarningType: feeType().notNull().default("fixed"),
     deliveryEarningRate: numeric({ precision: 5, scale: 2 }).notNull().default("0.00"),
     deliveryEarningFixedKobo: integer().notNull().default(20000),
@@ -101,6 +101,14 @@ export const platformSettings = pgTable(
     minWithdrawalKobo: integer().notNull().default(100000),
     maintenanceMode: boolean().notNull().default(false),
     maxImagesPerListing: integer().notNull().default(6),
+    /** Automatically fund the Chowdeck Relay wallet with a Paystack transfer when it runs low. */
+    chowdeckAutoTopUp: boolean().notNull().default(true),
+    /** Top up when the Chowdeck wallet falls below this. */
+    chowdeckTopUpThresholdKobo: integer().notNull().default(1_000_000),
+    /** How much each automatic top-up sends. */
+    chowdeckTopUpAmountKobo: integer().notNull().default(2_000_000),
+    /** Paystack transfer recipient for the Chowdeck virtual account (created on first top-up). */
+    chowdeckRecipientCode: text(),
     updatedBy: text().references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
@@ -114,6 +122,7 @@ export const platformSettings = pgTable(
     check("platform_settings_delivery_rate", sql`${t.deliveryEarningRate} >= 0 AND ${t.deliveryEarningRate} <= 100`),
     check("platform_settings_fees_non_negative", sql`${t.commissionFixedKobo} >= 0 AND ${t.deliveryBaseFeeKobo} >= 0 AND ${t.deliveryEarningFixedKobo} >= 0`),
     check("platform_settings_auto_release", sql`${t.autoReleaseDays} BETWEEN 1 AND 30`),
+    check("platform_settings_top_up", sql`${t.chowdeckTopUpThresholdKobo} >= 0 AND ${t.chowdeckTopUpAmountKobo} >= 10000`),
   ]
 );
 

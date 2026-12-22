@@ -45,12 +45,13 @@ export default async function CartPage() {
           paymentsOn={settings.marketplacePaymentsEnabled}
           balanceKobo={wallet?.balance ?? 0}
           savedAddress={user.profile.address ?? ""}
+          savedArea={user.profile.deliveryArea ?? ""}
+          savedCoords={user.profile.addressLat != null && user.profile.addressLng != null ? { lat: user.profile.addressLat, lng: user.profile.addressLng } : null}
           savedPhone={user.profile.whatsappNumber ?? user.profile.phone ?? ""}
           fees={{
             commissionType: settings.commissionType,
             commissionRate: settings.commissionRate,
             commissionFixedKobo: settings.commissionFixedKobo,
-            deliveryBaseFeeKobo: settings.deliveryBaseFeeKobo,
             deliveryEarningType: settings.deliveryEarningType,
             deliveryEarningRate: settings.deliveryEarningRate,
             deliveryEarningFixedKobo: settings.deliveryEarningFixedKobo,

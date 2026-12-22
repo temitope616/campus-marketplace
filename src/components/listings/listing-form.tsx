@@ -261,7 +261,7 @@ export function ListingForm({
           <input type="hidden" name="chowdeckDelivery" value="on" />
           <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
             Buyers can choose to <span className="font-medium text-foreground">meet you on Ojo campus</span> or get it{" "}
-            <span className="font-medium text-foreground">delivered by a Chowdeck rider</span> to the address on their profile. If they pick delivery, you book the rider and the delivery fee is paid back to you.
+            <span className="font-medium text-foreground">delivered by a Chowdeck rider</span> (they pay for it). If they pick delivery, tap &ldquo;Request a rider&rdquo; on the order when the item is ready, within 3 days. CampusCycle books and pays the rider, who collects from your saved address (you can change it for that order). Be there when the rider comes: a missed pickup means the re-booking comes off your payout.
           </p>
         </Section>
 

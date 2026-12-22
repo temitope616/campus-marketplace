@@ -6,4 +6,5 @@ export * from "./messaging";
 export * from "./moderation";
 export * from "./payments";
 export * from "./wallet";
+export * from "./delivery";
 export * from "./relations";

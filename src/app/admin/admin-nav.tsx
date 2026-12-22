@@ -10,6 +10,7 @@ const items = [
   { href: "/admin/verifications", label: "Verifications" },
   { href: "/admin/listings", label: "Listing reviews" },
   { href: "/admin/orders", label: "Orders & disputes" },
+  { href: "/admin/deliveries", label: "Deliveries" },
   { href: "/admin/withdrawals", label: "Withdrawals" },
   { href: "/admin/revenue", label: "Revenue" },
   { href: "/admin/users", label: "Users" },

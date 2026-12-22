@@ -66,18 +66,18 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         hasPin={pinSet}
         offerId={offerId}
         savedAddress={user.profile.address ?? ""}
+        savedArea={user.profile.deliveryArea ?? ""}
+        savedCoords={user.profile.addressLat != null && user.profile.addressLng != null ? { lat: user.profile.addressLat, lng: user.profile.addressLng } : null}
         savedPhone={user.profile.whatsappNumber ?? user.profile.phone ?? ""}
         balanceKobo={wallet?.balance ?? 0}
         fees={{
           commissionType: settings.commissionType,
           commissionRate: settings.commissionRate,
           commissionFixedKobo: settings.commissionFixedKobo,
-          deliveryBaseFeeKobo: settings.deliveryBaseFeeKobo,
           deliveryEarningType: settings.deliveryEarningType,
           deliveryEarningRate: settings.deliveryEarningRate,
           deliveryEarningFixedKobo: settings.deliveryEarningFixedKobo,
         }}
-        autoReleaseDays={settings.autoReleaseDays}
       />
     </div>
   );

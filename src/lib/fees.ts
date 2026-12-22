@@ -2,23 +2,23 @@
  * How CampusCycle earns money on each escrow order. Pure functions (no I/O),
  * so they're easy to unit-test and to explain. All amounts in KOBO.
  *
- *   buyer pays   = item price + delivery base + delivery earning
- *   seller gets  = item price − commission + delivery base   (delivery base pays the rider)
- *   platform     = commission + delivery earning
+ *   buyer pays   = item price + rider cost (live Chowdeck quote) + delivery earning
+ *   seller gets  = item price − commission
+ *   platform     = commission + delivery earning   (the rider cost pays Chowdeck)
  */
 export type FeeSettings = {
   commissionType: "percent" | "fixed";
   commissionRate: number; // percent
   commissionFixedKobo: number;
-  deliveryBaseFeeKobo: number;
   deliveryEarningType: "percent" | "fixed";
-  deliveryEarningRate: number; // percent of delivery base
+  deliveryEarningRate: number; // percent of the rider cost
   deliveryEarningFixedKobo: number;
 };
 
 export type OrderFees = {
   itemKobo: number;
   commissionKobo: number;
+  /** Rider cost charged to the buyer (paid on to Chowdeck). */
   deliveryBaseKobo: number;
   deliveryEarningKobo: number;
   totalKobo: number;
@@ -30,18 +30,22 @@ function percentOf(amount: number, rate: number) {
   return Math.round((amount * rate) / 100);
 }
 
-export function computeOrderFees(itemKobo: number, withDelivery: boolean, s: FeeSettings): OrderFees {
+/** CampusCycle's earning on a delivery whose rider costs `riderKobo` (0 = no delivery, no earning). */
+export function deliveryEarning(riderKobo: number, s: Pick<FeeSettings, "deliveryEarningType" | "deliveryEarningRate" | "deliveryEarningFixedKobo">): number {
+  if (riderKobo <= 0) return 0;
+  return Math.max(0, s.deliveryEarningType === "percent" ? percentOf(riderKobo, s.deliveryEarningRate) : s.deliveryEarningFixedKobo);
+}
+
+/** @param riderKobo the Chowdeck quote for this order's delivery, or 0 for meetup / an item that shares another order's rider. */
+export function computeOrderFees(itemKobo: number, riderKobo: number, s: FeeSettings): OrderFees {
   if (!Number.isInteger(itemKobo) || itemKobo <= 0) throw new Error("Item amount must be a positive whole number of kobo");
+  if (!Number.isInteger(riderKobo) || riderKobo < 0) throw new Error("Delivery cost must be a whole number of kobo");
 
   const commission = s.commissionType === "percent" ? percentOf(itemKobo, s.commissionRate) : s.commissionFixedKobo;
   const commissionKobo = Math.min(Math.max(commission, 0), itemKobo); // never more than the item itself
 
-  const deliveryBaseKobo = withDelivery ? s.deliveryBaseFeeKobo : 0;
-  const deliveryEarningKobo = withDelivery
-    ? s.deliveryEarningType === "percent"
-      ? percentOf(deliveryBaseKobo, s.deliveryEarningRate)
-      : s.deliveryEarningFixedKobo
-    : 0;
+  const deliveryBaseKobo = riderKobo;
+  const deliveryEarningKobo = deliveryEarning(riderKobo, s);
 
   return {
     itemKobo,
@@ -49,7 +53,7 @@ export function computeOrderFees(itemKobo: number, withDelivery: boolean, s: Fee
     deliveryBaseKobo,
     deliveryEarningKobo,
     totalKobo: itemKobo + deliveryBaseKobo + deliveryEarningKobo,
-    sellerPayoutKobo: itemKobo - commissionKobo + deliveryBaseKobo,
+    sellerPayoutKobo: itemKobo - commissionKobo,
     platformEarningKobo: commissionKobo + deliveryEarningKobo,
   };
 }
@@ -85,15 +89,16 @@ export function withdrawalTransferFee(amountKobo: number): number {
 }
 
 /**
- * Prices a cart: one order per listing (unit price × quantity). With delivery, the delivery fee
- * is charged once per seller (on that seller's first item), since one rider carries their items.
+ * Prices a cart: one order per listing (unit price × quantity). With delivery, one rider carries
+ * each seller's items, so that seller's quote is charged once, on their first item.
  * Used by both the cart page and the server, so the total shown is the total charged.
+ * @param riderBySeller Chowdeck quote per seller id, or null for meetup.
  */
-export function cartLines<T extends { sellerId: string; price: number; quantity: number }>(rows: T[], withDelivery: boolean, s: FeeSettings): (T & { fees: OrderFees })[] {
+export function cartLines<T extends { sellerId: string; price: number; quantity: number }>(rows: T[], riderBySeller: Record<string, number> | null, s: FeeSettings): (T & { fees: OrderFees })[] {
   const charged = new Set<string>();
   return rows.map((r) => {
-    const delivery = withDelivery && !charged.has(r.sellerId);
-    if (delivery) charged.add(r.sellerId);
-    return { ...r, fees: computeOrderFees(r.price * 100 * r.quantity, delivery, s) };
+    const first = riderBySeller !== null && !charged.has(r.sellerId);
+    if (first) charged.add(r.sellerId);
+    return { ...r, fees: computeOrderFees(r.price * 100 * r.quantity, first ? (riderBySeller[r.sellerId] ?? 0) : 0, s) };
   });
 }

@@ -45,14 +45,24 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
               </div>
               <p className="text-right text-sm">
                 <span className="font-semibold tabular">{formatKobo(o.amountKobo)}</span>
-                <span className="block text-xs text-muted-foreground">fee {formatKobo(o.commissionKobo + o.deliveryEarningKobo)} · {o.deliveryMethod}</span>
+                <span className="block text-xs text-muted-foreground">
+                  fee {formatKobo(o.commissionKobo + o.deliveryEarningKobo)} · {o.deliveryMethod === "meetup" ? "meetup" : "Chowdeck"}
+                  {o.delivery?.status && (
+                    <>
+                      {" · "}
+                      <Link href="/admin/deliveries?tab=active" className="underline-offset-2 hover:underline">
+                        delivery {o.delivery.status.replace("_", " ")}
+                      </Link>
+                    </>
+                  )}
+                </span>
               </p>
             </div>
             {o.disputeReason && <p className="mt-2 rounded-lg bg-destructive/8 px-3 py-2 text-sm text-destructive">Buyer says: {o.disputeReason}</p>}
             {o.resolutionNote && <p className="mt-2 text-xs text-muted-foreground">Note: {o.resolutionNote}</p>}
             {(o.status === "disputed" || o.status === "paid") && (
               <div className="mt-3">
-                <DisputeControls orderId={o.id} />
+                <DisputeControls orderId={o.id} hasDeliveryFee={o.deliveryMethod === "chowdeck_relay" && o.deliveryBaseKobo + o.deliveryEarningKobo > 0} />
               </div>
             )}
           </li>

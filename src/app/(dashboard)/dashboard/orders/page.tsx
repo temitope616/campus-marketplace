@@ -10,11 +10,15 @@ import { TimeAgo } from "@/components/shared/time-ago";
 import { ListingImage } from "@/components/listings/listing-image";
 import { getUserOrders } from "@/features/orders/queries";
 import { releaseDueOrders } from "@/features/orders/service";
+import { syncActiveDeliveries } from "@/features/delivery/service";
+import { SELLER_REQUEST_DEADLINE_DAYS, sellerCanCancel } from "@/lib/delivery-rules";
+import { hasPin } from "@/lib/pin";
 import { formatDate } from "@/lib/format";
 import { formatKobo } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { OrderActions } from "./order-actions";
+import { DeliveryPanel, type PanelDelivery } from "./delivery-panel";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -29,8 +33,17 @@ const statusLabel: Record<string, { text: string; style: string }> = {
 
 export default async function OrdersPage({ searchParams }: PageProps<"/dashboard/orders">) {
   const user = await requireUser("/dashboard/orders");
+  // Backup for missed Chowdeck webhooks: refresh this user's quiet deliveries, then settle anything due.
+  await syncActiveDeliveries({ userId: user.id, limit: 3 }).catch((e) => console.error("Delivery refresh failed", e));
   await releaseDueOrders(user.id); // settle any orders whose auto-release date has passed
-  const [params, orders] = await Promise.all([searchParams, getUserOrders(user.id)]);
+  const [params, orders, pinSet] = await Promise.all([searchParams, getUserOrders(user.id), hasPin(user.id)]);
+  const savedPickup = {
+    area: user.profile.deliveryArea ?? "",
+    directions: user.profile.address ?? "",
+    phone: user.profile.whatsappNumber ?? user.profile.phone ?? "",
+    coords: user.profile.addressLat != null && user.profile.addressLng != null ? { lat: user.profile.addressLat, lng: user.profile.addressLng } : null,
+  };
+  const when = (d: Date) => `${formatDate(d)}, ${d.toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" })}`;
   const tab = params.tab === "selling" ? "selling" : "buying";
   const list = orders.filter((o) => (tab === "buying" ? o.buyerId === user.id : o.sellerId === user.id));
 
@@ -69,8 +82,28 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
           {list.map((o) => {
             const isBuyer = o.buyerId === user.id;
             const sent = Boolean(o.sellerMarkedDeliveredAt);
+            const relay = o.deliveryMethod === "chowdeck_relay" && o.delivery?.id ? o.delivery : null;
+            const panel: PanelDelivery | null = relay
+              ? {
+                  id: relay.id!,
+                  status: relay.status!,
+                  trackingUrl: relay.trackingUrl,
+                  pin: isBuyer ? relay.pin : null, // the PIN never reaches the seller's browser
+                  dropoffArea: relay.dropoffArea,
+                  dropoffDirections: isBuyer ? null : relay.dropoffDirections,
+                  pickedUp: Boolean(relay.pickedUpAt),
+                  requestBy: relay.createdAt ? when(new Date(new Date(relay.createdAt).getTime() + SELLER_REQUEST_DEADLINE_DAYS * 86_400_000)) : null,
+                  releaseAt: o.autoReleaseAt ? when(o.autoReleaseAt) : null,
+                  note: relay.statusNote,
+                }
+              : null;
+            const relayLabel: Record<string, string> = isBuyer
+              ? { awaiting_seller: "Waiting for seller", booking: "Booking rider", requested: "Rider booked", awaiting_pickup: "Rider heading to seller", in_transit: "On its way", arrived: "Rider has arrived", delivered: "Delivered", failed: "Delivery problem", cancelled: "Delivery cancelled" }
+              : { awaiting_seller: "Request a rider", booking: "Booking rider", requested: "Rider booked", awaiting_pickup: "Rider coming to you", in_transit: "Rider has it", arrived: "At the buyer", delivered: "Delivered · paying soon", failed: "Delivery problem", cancelled: "Delivery cancelled" };
             const s =
-              o.status === "paid"
+              o.status === "paid" && panel
+                ? { text: relayLabel[panel.status], style: panel.status === "failed" ? "bg-destructive/10 text-destructive" : panel.status === "awaiting_seller" && !isBuyer ? "bg-warning-tint text-warning" : "bg-brand-tint text-accent-foreground" }
+                : o.status === "paid"
                 ? sent
                   ? { text: isBuyer ? "On its way" : "Sent · awaiting buyer", style: "bg-brand-tint text-accent-foreground" }
                   : { text: isBuyer ? "Waiting for seller" : "Send the package", style: "bg-warning-tint text-warning" }
@@ -93,8 +126,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                       {isBuyer ? `From ${o.sellerName}` : `To ${o.buyerName}`} · <TimeAgo date={o.createdAt} />
                     </p>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {o.deliveryMethod === "chowdeck" ? <Bike className="size-3.5" /> : <Handshake className="size-3.5" />}
-                      {o.deliveryMethod === "chowdeck" ? "Chowdeck delivery" : "Meet on campus"}
+                      {o.deliveryMethod === "meetup" ? <Handshake className="size-3.5" /> : <Bike className="size-3.5" />}
+                      {o.deliveryMethod === "meetup" ? "Meet on campus" : "Chowdeck delivery"}
                     </p>
                   </div>
                 </div>
@@ -110,6 +143,12 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                         <dt className="text-muted-foreground">CampusCycle commission (paid by you, the seller)</dt>
                         <dd className="font-semibold tabular">−{formatKobo(o.commissionKobo)}</dd>
                       </div>
+                      {o.penaltyKobo > 0 && (
+                        <div>
+                          <dt className="text-muted-foreground">Rider re-booking (paid by you)</dt>
+                          <dd className="font-semibold tabular">−{formatKobo(o.penaltyKobo)}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt className="text-muted-foreground">You receive</dt>
                         <dd className="font-semibold text-primary tabular">{formatKobo(o.sellerPayoutKobo)}</dd>
@@ -124,6 +163,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                   )}
                 </dl>
 
+                {o.status === "paid" && panel && <DeliveryPanel delivery={panel} role={isBuyer ? "buyer" : "seller"} savedPickup={isBuyer ? undefined : savedPickup} hasPin={pinSet} />}
                 {!isBuyer && o.deliveryMethod === "chowdeck" && o.status === "paid" && (
                   <p className="mt-3 rounded-lg border border-border px-3 py-2 text-xs">
                     <span className="font-medium">Deliver to:</span> {o.deliveryAddress} · {o.deliveryPhone}
@@ -133,14 +173,14 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                 )}
                 {o.disputeReason && <p className="mt-3 rounded-lg bg-destructive/8 px-3 py-2 text-xs text-destructive">Problem reported: {o.disputeReason}</p>}
                 {o.resolutionNote && <p className="mt-2 text-xs text-muted-foreground">CampusCycle note: {o.resolutionNote}</p>}
-                {o.status === "paid" && isBuyer && (
+                {o.status === "paid" && isBuyer && !panel && (
                   <p className={cn("mt-3 text-xs font-medium", sent ? "text-primary" : "text-muted-foreground")}>
                     {sent
                       ? "The seller has sent your package out. Once you have it and it's as described, tap “I've received it” to release payment."
                       : "Your money is held safely. You'll be able to confirm receipt once the seller marks the package as sent."}
                   </p>
                 )}
-                {o.status === "paid" && !isBuyer && (
+                {o.status === "paid" && !isBuyer && !panel && (
                   <p className="mt-3 text-xs font-medium text-muted-foreground">
                     {sent
                       ? "Waiting for the buyer to confirm they received it. You're paid as soon as they do."
@@ -148,7 +188,20 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                   </p>
                 )}
 
-                {o.status === "paid" && <OrderActions orderId={o.id} role={isBuyer ? "buyer" : "seller"} delivered={Boolean(o.sellerMarkedDeliveredAt)} />}
+                {o.status === "paid" && (
+                  <OrderActions
+                    orderId={o.id}
+                    role={isBuyer ? "buyer" : "seller"}
+                    delivered={panel ? panel.status === "delivered" : Boolean(o.sellerMarkedDeliveredAt)}
+                    manualSend={!panel}
+                    canCancel={panel ? sellerCanCancel(panel.status, panel.pickedUp) : true}
+                    cancelNote={
+                      panel && (panel.status === "requested" || panel.status === "awaiting_pickup")
+                        ? "The booked rider is cancelled and the buyer gets a full refund for every item on this delivery. Cancelling after booking a rider counts as a delivery strike."
+                        : undefined
+                    }
+                  />
+                )}
               </li>
             );
           })}

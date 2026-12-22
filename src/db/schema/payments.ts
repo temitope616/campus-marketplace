@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { products } from "./listings";
+import { deliveries } from "./delivery";
 import { deliveryMethod, featuredStatus, paymentPurpose, paymentStatus, transactionStatus } from "./enums";
 
 export const featuredPackages = pgTable(
@@ -54,14 +55,21 @@ export const transactions = pgTable(
     amountKobo: integer().notNull(),
     itemAmountKobo: integer().notNull().default(0),
     deliveryMethod: deliveryMethod().notNull().default("meetup"),
-    /** Delivery cost passed to the seller, who books the rider. */
+    /**
+     * Rider cost the buyer paid. chowdeck_relay: CampusCycle keeps it to pay Chowdeck.
+     * Old "chowdeck" orders: passed to the seller, who booked the rider.
+     */
     deliveryBaseKobo: integer().notNull().default(0),
     /** Platform's earning on delivery. */
     deliveryEarningKobo: integer().notNull().default(0),
     /** Platform's commission on the item. */
     commissionKobo: integer().notNull().default(0),
-    /** What the seller receives on release: item − commission + delivery base. */
+    /** What the seller receives on release: item − commission − penalty (+ delivery base on old "chowdeck" orders). */
     sellerPayoutKobo: integer().notNull().default(0),
+    /** Re-booking cost taken from the payout because the seller wasn't ready when the rider came. */
+    penaltyKobo: integer().notNull().default(0),
+    /** The Chowdeck delivery carrying this order (chowdeck_relay only). */
+    deliveryId: uuid().references(() => deliveries.id, { onDelete: "set null" }),
     deliveryAddress: text(),
     deliveryPhone: text(),
     status: transactionStatus().notNull().default("initiated"),
@@ -83,10 +91,15 @@ export const transactions = pgTable(
     check("transactions_quantity_positive", sql`${t.quantity} >= 1`),
     check("transactions_amount_positive", sql`${t.amountKobo} > 0`),
     check("transactions_amounts_balance", sql`${t.amountKobo} = ${t.itemAmountKobo} + ${t.deliveryBaseKobo} + ${t.deliveryEarningKobo}`),
-    check("transactions_payout_balance", sql`${t.sellerPayoutKobo} = ${t.itemAmountKobo} - ${t.commissionKobo} + ${t.deliveryBaseKobo}`),
+    check(
+      "transactions_payout_balance",
+      sql`${t.sellerPayoutKobo} = ${t.itemAmountKobo} - ${t.commissionKobo} - ${t.penaltyKobo} + CASE WHEN ${t.deliveryMethod} = 'chowdeck' THEN ${t.deliveryBaseKobo} ELSE 0 END`
+    ),
+    check("transactions_penalty_non_negative", sql`${t.penaltyKobo} >= 0`),
     index().on(t.status),
     index().on(t.buyerId, t.createdAt.desc()),
     index().on(t.sellerId, t.createdAt.desc()),
+    index().on(t.deliveryId),
   ]
 );
 

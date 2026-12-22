@@ -61,14 +61,18 @@ export async function releaseOrder(orderId: string, reason: "buyer_confirmed" | 
   });
 }
 
-/** Return the buyer's money (seller cancelled, or admin decided). */
-export async function refundOrder(orderId: string, by: "seller" | "admin", note?: string) {
+/**
+ * Return the buyer's money (seller cancelled, the seller never booked a rider, or admin decided).
+ * keepDelivery: refund the item only. Used when the buyer caused a failed delivery, since the rider was already paid.
+ */
+export async function refundOrder(orderId: string, by: "seller" | "admin" | "auto", note?: string, opts: { keepDelivery?: boolean } = {}) {
   const done = await db.transaction(async (tx) => {
     const order = await lockOrder(tx, orderId);
     if (!order || !["paid", "disputed"].includes(order.status) || !order.buyerId) return false;
 
+    const refundKobo = opts.keepDelivery ? order.amountKobo - order.deliveryBaseKobo - order.deliveryEarningKobo : order.amountKobo;
     await tx.update(transactions).set({ status: "refunded", cancelledAt: new Date(), resolutionNote: note ?? null }).where(eq(transactions.id, order.id));
-    await moveMoney(tx, { userId: order.buyerId, amountKobo: order.amountKobo, type: "refund", description: "Order refunded", transactionId: order.id });
+    await moveMoney(tx, { userId: order.buyerId, amountKobo: refundKobo, type: "refund", description: opts.keepDelivery ? "Order refunded (item only; the delivery was used)" : "Order refunded", transactionId: order.id });
     // Put the pieces back in stock; a sold-out listing goes back on sale.
     if (order.productId) {
       await tx
@@ -81,10 +85,10 @@ export async function refundOrder(orderId: string, by: "seller" | "admin", note?
         .where(and(eq(products.id, order.productId), sql`${products.deletedAt} IS NULL`));
     }
 
-    const why = by === "seller" ? "The seller cancelled the order." : `CampusCycle refunded this order${note ? `: ${note}` : "."}`;
-    await notify(tx, order.buyerId, { type: "payment_success", title: `${formatKobo(order.amountKobo)} refunded to your wallet`, body: why, link: "/dashboard/wallet" });
+    const why = by === "seller" ? "The seller cancelled the order." : by === "auto" ? `Cancelled automatically: ${note ?? "the seller didn't act in time."}` : `CampusCycle refunded this order${note ? `: ${note}` : "."}`;
+    await notify(tx, order.buyerId, { type: "payment_success", title: `${formatKobo(refundKobo)} refunded to your wallet`, body: why, link: "/dashboard/wallet" });
     if (order.sellerId) await notify(tx, order.sellerId, { type: "system", title: "Order refunded", body: why, link: "/dashboard/orders" });
-    await chatNote(tx, order, `Order refunded: ${formatKobo(order.amountKobo)} returned to the buyer.`);
+    await chatNote(tx, order, `Order refunded: ${formatKobo(refundKobo)} returned to the buyer.`);
     return true;
   });
   if (done) updateTag("listings");
