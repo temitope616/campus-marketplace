@@ -1,6 +1,7 @@
 import "server-only";
-import type { db } from "@/db";
-import { adminAuditLogs, notifications } from "@/db/schema";
+import { inArray } from "drizzle-orm";
+import { db } from "@/db";
+import { adminAuditLogs, notifications, user } from "@/db/schema";
 import { after } from "next/server";
 import { sendPushToAdmins, sendPushToUser, type PushMessage } from "./push";
 import type { CurrentUser } from "./session";
@@ -36,13 +37,28 @@ export function pushLater(userId: string, msg: PushMessage) {
   }
 }
 
-/** Ping all admins' devices after the current request. */
+/**
+ * Alert every admin after the current request: saved as an in-app notification (so it's never lost,
+ * even without phone notifications on) and pushed to their devices.
+ */
 export function pushAdminsLater(msg: PushMessage) {
   try {
-    after(() => sendPushToAdmins(msg));
+    after(() => alertAdmins(msg));
   } catch {
-    void sendPushToAdmins(msg);
+    void alertAdmins(msg); // outside a request (scripts): send straight away
   }
+}
+
+async function alertAdmins(msg: PushMessage) {
+  try {
+    const admins = await db.select({ id: user.id }).from(user).where(inArray(user.role, ["admin", "super_admin"]));
+    if (admins.length > 0) {
+      await db.insert(notifications).values(admins.map((a) => ({ userId: a.id, type: "system" as const, title: msg.title, body: msg.body ?? null, link: msg.link ?? null })));
+    }
+  } catch (error) {
+    console.error("Couldn't save the admin alert", msg.title, error);
+  }
+  await sendPushToAdmins(msg);
 }
 
 /** Create an in-app notification for a user — and push it to their devices so they see it even when the site is closed. */
