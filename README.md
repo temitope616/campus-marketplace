@@ -53,6 +53,21 @@ npm run dev                  # http://localhost:3000
 
 Database migrations are applied from your computer (`npm run db:migrate`), not during the Vercel build. Run them **before** deploying code that needs new tables.
 
+### IMPORTANT: Deliveries need two outside triggers (Vercel can't run background jobs)
+
+Vercel is serverless: nothing runs between requests, so there are no background jobs or timers (Vercel's own cron is once a day on the free plan). Chowdeck deliveries rely on two things that call the site from outside. **Both are required on deploy day** (steps 7 and 8 above):
+
+| Trigger | Calls | What breaks without it |
+|---|---|---|
+| **Chowdeck webhook** | `POST /api/chowdeck/webhook` ([route](src/app/api/chowdeck/webhook/route.ts)) | Statuses update late (only via the scheduled check, about 15–25 minutes) |
+| **cron-job.org, every 15 minutes** | `GET /api/cron/deliveries` with `Authorization: Bearer <CRON_SECRET>` ([route](src/app/api/cron/deliveries/route.ts)) | No auto-cancel after 3 days, no failed-delivery alerts, no Chowdeck wallet top-ups; payouts wait until someone opens their orders |
+
+cron-job.org can call a Vercel site like any visitor, as long as:
+- the URL is the **public production domain** (preview URLs sit behind Vercel's login when Deployment Protection is on);
+- `CRON_SECRET` is set on Vercel, then redeploy.
+
+Check it by opening the URL with the header: it answers `{"ok":true,…}`, and `401` without it. Full details: [software documentation §14](docs/04-software-documentation.md#background-work-on-vercel-required).
+
 ## Email in development
 If `SMTP_USER`/`SMTP_PASSWORD` are empty, confirmation and password-reset emails are **printed in the terminal** running `npm run dev` instead of being sent — copy the link from there. Add a Gmail app password to send real emails (required in production).
 

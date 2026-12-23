@@ -7,3 +7,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## IMPORTANT: Deployment-critical: deliveries depend on two outside triggers
+
+CampusCycle runs on **Vercel**, which is serverless: code only runs while a request is being answered. There is **no always-on process**, so `node-cron`, `setInterval`, BullMQ or any other in-process scheduler or worker **will not work**. Vercel's own cron runs only once a day on the free plan. The Chowdeck delivery flow therefore depends on two things that call the site **from outside**. Both are deployment setup, not code, and both must be in place on deploy day:
+
+1. **Chowdeck webhook (required).** Chowdeck sends `POST https://<domain>/api/chowdeck/webhook` when a delivery changes (picked up, delivered, failed). Code: `src/app/api/chowdeck/webhook/route.ts` → `storeWebhookEvent` / `processWebhookEvent` in `src/features/delivery/service.ts`. Set the URL in the Chowdeck dashboard (Settings → Developers). Requests are HMAC-SHA256 signed (`x-chowdeck-signature`) with `CHOWDECK_WEBHOOK_SECRET`, which falls back to `CHOWDECK_API_KEY`. Chowdeck doesn't document where the secret comes from or which Relay events it sends: check **Admin → Deliveries → Webhooks & wallet log** after the first real deliveries.
+2. **Scheduled check every 15 minutes (required), from cron-job.org.** cron-job.org sends `GET https://<domain>/api/cron/deliveries` with the header `Authorization: Bearer <CRON_SECRET>`. Code: `src/app/api/cron/deliveries/route.ts` → `sweepDeliveries()` in `src/features/delivery/service.ts`. It refreshes active deliveries from Chowdeck (catches missed webhooks), auto-cancels orders whose seller never requested a rider (3 days), flags failed deliveries to admins (48 hours), **releases payments that are due** (24 hours after delivery) and tops up the Chowdeck wallet.
+
+Fallbacks if those are missing: opening the Orders page refreshes up to 3 of that user's deliveries and releases their due payments, and admins can press "Refresh from Chowdeck" in Admin → Deliveries. These are backups, not replacements: without the scheduled check, auto-cancels, failed-delivery flags and wallet top-ups **never** happen, and payouts wait until someone opens their orders.
+
+Rules for code changes:
+- New periodic or background work goes into `sweepDeliveries()` or a new `/api/cron/*` route guarded by `CRON_SECRET` the same way. Never an in-process timer or queue.
+- Work after a response uses `after()` from `next/server`. Route handlers (webhook, cron) can't call `updateTag`; use `revalidateTag(tag, "max")` there (see `refundOrder` in `src/features/orders/service.ts`).
+- Full details: `docs/04-software-documentation.md` §14 "Background work on Vercel".

@@ -487,6 +487,34 @@ Without SMTP settings, confirmation links are printed in the terminal instead of
 5. Chowdeck webhook URL (Chowdeck dashboard): `https://<domain>/api/chowdeck/webhook`. For local testing use a tunnel (e.g. ngrok) to `localhost:3000`.
 6. Scheduled check: on cron-job.org, create a job every 15 minutes that calls `GET https://<domain>/api/cron/deliveries` with the header `Authorization: Bearer <CRON_SECRET>`.
 
+### Background work on Vercel (required)
+
+**Why this matters.** Vercel runs the app as serverless functions: each one starts for a request and stops when it has answered. There is no process running in between, so in-process schedulers and job queues (`node-cron`, `setInterval`, BullMQ) cannot work, and Vercel's own cron runs only once a day on the free plan. The Chowdeck delivery flow needs two triggers from **outside** the app. Both are deployment setup, not code.
+
+| | Chowdeck webhook | Scheduled check |
+|---|---|---|
+| Who calls | Chowdeck, when a delivery changes | cron-job.org (free), every 15 minutes |
+| Request | `POST https://<domain>/api/chowdeck/webhook` | `GET https://<domain>/api/cron/deliveries` with header `Authorization: Bearer <CRON_SECRET>` |
+| Code | [src/app/api/chowdeck/webhook/route.ts](../src/app/api/chowdeck/webhook/route.ts) → `storeWebhookEvent`, `processWebhookEvent` | [src/app/api/cron/deliveries/route.ts](../src/app/api/cron/deliveries/route.ts) → `sweepDeliveries()` |
+| Logic | [src/features/delivery/service.ts](../src/features/delivery/service.ts) | same file, plus `releaseDueOrders()` in [src/features/orders/service.ts](../src/features/orders/service.ts) and `topUpIfLow()` in [src/features/delivery/topup.ts](../src/features/delivery/topup.ts) |
+| Security | HMAC-SHA256 of the raw body in `x-chowdeck-signature`, key `CHOWDECK_WEBHOOK_SECRET` (falls back to `CHOWDECK_API_KEY`); bad signatures get 401 and aren't stored | `CRON_SECRET`, compared in constant time; anything else gets 401 |
+| Set up in | Chowdeck dashboard → Settings → Developers → webhook URL | cron-job.org → new job, every 15 minutes, add the header |
+
+**What the scheduled check does:** refreshes active deliveries that haven't been checked for 10 minutes (catches missed webhooks), auto-cancels and refunds orders whose seller didn't request a rider within 3 days (seller strike), flags failed deliveries older than 48 hours to admins once, releases payments that are due (24 hours after delivery), and tops up the Chowdeck wallet if it's below the admin-set threshold. One failing delivery doesn't stop the rest.
+
+**Fallbacks (backups only):** opening the Orders page refreshes up to 3 of that user's active deliveries and releases their due payments, and Admin → Deliveries → "Refresh from Chowdeck" refreshes one delivery. Without the scheduled check, auto-cancels, failed-delivery alerts and automatic top-ups never happen, and payouts wait until someone opens their orders. Without the webhook, statuses update within about 15–25 minutes instead of seconds.
+
+**Known unknowns (Chowdeck):** the docs don't say where the webhook secret comes from, and don't list Relay delivery events (only food-order events). After the first real deliveries, check Admin → Deliveries → **Webhooks & wallet log** to see what arrived and whether any were rejected or not applied.
+
+**Deploy-day checklist**
+1. Set `CRON_SECRET` (long random string), `CHOWDECK_API_KEY` and, if Chowdeck gives one, `CHOWDECK_WEBHOOK_SECRET` on Vercel, then redeploy.
+2. Use the **public production domain** for both URLs. Preview deployments are behind Vercel's login when Deployment Protection is on, so outside callers get blocked.
+3. Chowdeck dashboard → webhook URL `https://<domain>/api/chowdeck/webhook`.
+4. cron-job.org → job every 15 minutes → `GET https://<domain>/api/cron/deliveries` → header `Authorization: Bearer <CRON_SECRET>`. The route allows up to 60 seconds (`maxDuration`); a normal run takes a few seconds. If the job's own request timeout is shorter, raise it in the job settings.
+5. Check: the URL with the header answers `{"ok":true,"synced":…}`; without it, `401`. cron-job.org's job history shows each run's status.
+
+**When changing code:** new periodic work goes into `sweepDeliveries()` or a new `/api/cron/*` route guarded by `CRON_SECRET`, never an in-process timer or queue. Work after a response uses `after()` from `next/server`. Route handlers can't call `updateTag`; use `revalidateTag(tag, "max")` there.
+
 ## 15. Database migrations
 
 | # | File | What it does |
