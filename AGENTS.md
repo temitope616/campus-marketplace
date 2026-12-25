@@ -8,6 +8,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Not deployed yet: go-live checklist
+
+CampusCycle is **not live yet**. Everything that must be true before it takes real money (Vercel env vars, production migrations, live Paystack and Chowdeck keys, webhooks, the 15-minute cron-job.org check, opening and funding the live Chowdeck store, admin settings, first live checks) is in [docs/05-go-live-checklist.md](docs/05-go-live-checklist.md). When a change affects any of it (a new env var, an outside service, a setup step), update that checklist. Remove this section once the deploy is complete.
+
 ## IMPORTANT: Deployment-critical: deliveries depend on two outside triggers
 
 CampusCycle runs on **Vercel**, which is serverless: code only runs while a request is being answered. There is **no always-on process**, so `node-cron`, `setInterval`, BullMQ or any other in-process scheduler or worker **will not work**. Vercel's own cron runs only once a day on the free plan. The Chowdeck delivery flow therefore depends on two things that call the site **from outside**. Both are deployment setup, not code, and both must be in place on deploy day:

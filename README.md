@@ -8,6 +8,7 @@ CampusCycle is a marketplace for Lagos State University (LASU) **Ojo campus** st
 
 ## Documentation
 - **Project report** (final-year): [Word](docs/report/CampusCycle%20Project%20Report.docx) · [PDF](docs/report/CampusCycle%20Project%20Report.pdf)
+- **[Go-live checklist](docs/05-go-live-checklist.md)**: everything that must be done before launch (not live yet)
 - **[Software documentation](docs/04-software-documentation.md)**: the complete reference (rules, journeys, admin, notifications, money, code, database, security, config, deploy, troubleshooting)
 - [Product requirements](docs/01-product-requirements.md)
 - [System architecture](docs/02-system-architecture.md) — diagrams, ER plan, roles, pages, security model
