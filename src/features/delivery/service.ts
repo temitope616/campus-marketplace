@@ -31,10 +31,14 @@ import {
 import {
   ACTIVE_STATUSES,
   defaultFault,
+  riderAcceptedIn,
+  sellerPaysRebook,
   deliveryIdFromReference,
   deliveryReference,
   friendlyQuoteError,
   isClosedForOrders,
+  isDuplicateReference,
+  isDuplicateTrip,
   mapChowdeckStatus,
   REDELIVERY_WINDOW_HOURS,
   RELEASE_AFTER_DELIVERY_HOURS,
@@ -143,8 +147,9 @@ export type BookResult = { ok: true; message: string } | { ok: false; error: str
 
 /**
  * The seller is ready: get a fresh quote and book the rider (paid from CampusCycle's Chowdeck wallet).
- * First booking: from "awaiting_seller". Re-booking after a failed pickup: from "failed" (before pickup),
- * and its cost is taken from the seller's payout, because the rider came and the seller wasn't ready.
+ * First booking: from "awaiting_seller". Re-booking after a failed pickup: from "failed" (before pickup).
+ * The re-booking's cost comes off the seller's payout only when the seller is at fault (a rider came and the
+ * seller wasn't ready); when Chowdeck found no rider, it's free and CampusCycle pays.
  */
 export async function bookRider(deliveryId: string, sellerId: string, pickup: Pickup): Promise<BookResult> {
   const d = await loadDelivery(deliveryId);
@@ -223,8 +228,10 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
       });
     } catch (error) {
       // A retry after a timeout: Chowdeck already has this reference, so fetch what it made.
-      if (error instanceof ChowdeckError && /duplicate/i.test(error.message)) {
-        const existing = await getDelivery(reference);
+      if (error instanceof ChowdeckError && isDuplicateReference(error.message)) {
+        const existing = await getDelivery(reference).catch(() => {
+          throw error;
+        });
         created = { id: existing.id, status: existing.status, tracking_url: existing.tracking_url, delivery_price: existing.delivery_price, total_price: existing.total_price };
       } else throw error;
     }
@@ -232,15 +239,16 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
     await undo();
     console.error("Chowdeck booking failed", d.id, error);
     if (error instanceof ChowdeckError && isClosedForOrders(error.message)) return { ok: false, error: "Chowdeck isn't taking bookings right now (riders work set hours, usually 8am to 9pm). Try again later." };
+    if (error instanceof ChowdeckError && isDuplicateTrip(error.message)) return { ok: false, error: "Chowdeck already has a delivery on the way between these same addresses and phone numbers. Request this rider again once that one is delivered." };
     return { ok: false, error: error instanceof ChowdeckError ? `Chowdeck couldn't book a rider: ${error.message}` : "Booking failed. Try again." };
   }
 
   // What the wallet paid: total_price (rider + safety fee). delivery_price leaves out the safety fee.
   const charged = created?.total_price && created.total_price > 0 ? created.total_price : costKobo;
   const status: DeliveryStatus = mapChowdeckStatus(created?.status) ?? "requested";
+  let penalty = 0;
   await db.transaction(async (tx) => {
-    let penalty = 0;
-    if (rebook) penalty = await chargeSellerPenalty(tx, open, charged);
+    if (rebook && sellerPaysRebook(d)) penalty = await chargeSellerPenalty(tx, open, charged);
     await tx
       .update(deliveries)
       .set({
@@ -281,7 +289,7 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
     if (!created?.tracking_url) await syncDelivery(d.id).catch((e) => console.error("Chowdeck sync after booking failed", e));
     await topUpIfLow("after booking");
   });
-  return { ok: true, message: rebook ? `New rider booked. ${formatKobo(charged)} comes off your payout.` : "Rider booked! Have the item ready for pickup." };
+  return { ok: true, message: penalty > 0 ? `New rider booked. ${formatKobo(penalty)} comes off your payout.` : rebook ? "New rider booked, free of charge. Have the item ready for pickup." : "Rider booked! Have the item ready for pickup." };
 }
 
 /** Take a re-booking cost from the seller's payouts on this delivery (never below zero; anything left over CampusCycle covers). */
@@ -303,7 +311,11 @@ async function chargeSellerPenalty(tx: Tx, orders: (typeof transactions.$inferSe
 /* ---------------------------------------------------------- status changes */
 
 /** Move a delivery forward and do what each step means (notify, start the release clock, record a fault). */
-export async function applyDeliveryStatus(deliveryId: string, next: DeliveryStatus, info: { chowdeckStatus?: string | null; trackingUrl?: string | null; note?: string | null } = {}) {
+export async function applyDeliveryStatus(
+  deliveryId: string,
+  next: DeliveryStatus,
+  info: { chowdeckStatus?: string | null; trackingUrl?: string | null; note?: string | null; riderAssigned?: boolean } = {}
+) {
   return db.transaction(async (tx) => {
     const locked = await tx.execute<{ id: string }>(sql`SELECT id FROM deliveries WHERE id = ${deliveryId} FOR UPDATE`);
     if (locked.length === 0) return false;
@@ -365,7 +377,11 @@ export async function applyDeliveryStatus(deliveryId: string, next: DeliveryStat
       patch.failedAt = now;
       patch.statusNote = info.note?.slice(0, 500) ?? null;
       if (orders.length > 0) {
-        await recordFault(tx, d, defaultFault(pickedUp), info.note ?? "Chowdeck reported the delivery as failed or cancelled.");
+        // A rider accepted if Chowdeck's timeline says so, the rider was already heading to the seller, or an ORDER_ASSIGNED webhook came earlier.
+        const riderAssigned = pickedUp || info.riderAssigned === true || d.status === "awaiting_pickup" || (await riderAssignedEarlier(tx, d.reference));
+        const fault = defaultFault(pickedUp, riderAssigned);
+        if (fault) await recordFault(tx, d, fault, info.note ?? "Chowdeck reported the delivery as failed or cancelled.");
+        else if (!d.fault) await tx.update(deliveries).set({ faultNote: "Chowdeck found no rider (rejected before any rider accepted). Nobody's fault." }).where(eq(deliveries.id, d.id));
         if (pickedUp) {
           if (d.buyerId)
             await notify(tx, d.buyerId, {
@@ -375,6 +391,15 @@ export async function applyDeliveryStatus(deliveryId: string, next: DeliveryStat
               link: ORDERS_LINK,
             });
           if (d.sellerId) await notify(tx, d.sellerId, { type: "system", title: "Delivery failed at the buyer's end", body: "The buyer has been asked to pay for a redelivery. Your payment stays held.", link: sellerLink });
+        } else if (!fault) {
+          if (d.sellerId)
+            await notify(tx, d.sellerId, {
+              type: "system",
+              title: "Chowdeck couldn't find a rider",
+              body: "Request a rider again. It's free and doesn't count against you.",
+              link: sellerLink,
+            });
+          if (d.buyerId) await notify(tx, d.buyerId, { type: "system", title: "Your delivery is delayed", body: "Chowdeck couldn't find a rider yet. The seller can book again; your money stays held.", link: ORDERS_LINK });
         } else {
           if (d.sellerId)
             await notify(tx, d.sellerId, {
@@ -390,6 +415,17 @@ export async function applyDeliveryStatus(deliveryId: string, next: DeliveryStat
     await tx.update(deliveries).set(patch).where(eq(deliveries.id, d.id));
     return true;
   });
+}
+
+/** Did Chowdeck tell us (by webhook) that a rider accepted this booking? */
+async function riderAssignedEarlier(tx: Tx, reference: string | null): Promise<boolean> {
+  if (!reference) return false;
+  const [row] = await tx
+    .select({ id: deliveryEvents.id })
+    .from(deliveryEvents)
+    .where(and(eq(deliveryEvents.reference, reference), inArray(deliveryEvents.category, ["ORDER_ASSIGNED", "ORDER_AWAITING_PICKUP"])))
+    .limit(1);
+  return Boolean(row);
 }
 
 /** Mark who caused a failure (a strike), and alert admins when someone reaches the strike limit. */
@@ -429,7 +465,7 @@ export async function syncDelivery(deliveryId: string) {
       await db.update(deliveries).set({ lastSyncedAt: new Date(), chowdeckStatus: live.status ?? null }).where(eq(deliveries.id, d.id));
       return false;
     }
-    return applyDeliveryStatus(d.id, next, { chowdeckStatus: live.status, trackingUrl: live.tracking_url, note: lastStep });
+    return applyDeliveryStatus(d.id, next, { chowdeckStatus: live.status, trackingUrl: live.tracking_url, note: lastStep, riderAssigned: riderAcceptedIn(live.timeline) });
   } catch (error) {
     console.error("Chowdeck sync failed", d.reference, error);
     await db.update(deliveries).set({ lastSyncedAt: new Date() }).where(eq(deliveries.id, d.id));
@@ -651,6 +687,7 @@ export function readWebhook(body: WebhookBody) {
     chowdeckId: str(inner.id),
     status: str(inner.status),
     trackingUrl: str(inner.tracking_url),
+    riderAssigned: riderAcceptedIn(inner.timeline),
   };
 }
 
@@ -683,7 +720,7 @@ export async function processWebhookEvent(eventId: string) {
     const next = mapChowdeckStatus(w.status, w.category);
     if (!current) throw new Error(`Event is for an older booking (current ${d.reference})`);
     if (!next) throw new Error(`Unknown status "${w.status}" / event "${w.category}"`);
-    await applyDeliveryStatus(d.id, next, { chowdeckStatus: w.status ?? w.category, trackingUrl: w.trackingUrl });
+    await applyDeliveryStatus(d.id, next, { chowdeckStatus: w.status ?? w.category, trackingUrl: w.trackingUrl, riderAssigned: w.riderAssigned });
     await db.update(deliveryEvents).set({ deliveryId: d.id, processedAt: new Date(), error: null }).where(eq(deliveryEvents.id, ev.id));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

@@ -5,12 +5,16 @@
 import { createHmac } from "node:crypto";
 import {
   defaultFault,
+  riderAcceptedIn,
+  sellerPaysRebook,
   deliveryIdFromReference,
   deliveryReference,
   friendlyQuoteError,
   isClosedForOrders,
   chowdeckAddressString,
   riderHoursCheck,
+  isDuplicateReference,
+  isDuplicateTrip,
   isValidChowdeckSignature,
   mapChowdeckStatus,
   sellerCanCancel,
@@ -52,8 +56,14 @@ check("delivered is after arrived", statusRank("delivered") > statusRank("arrive
 check("seller can cancel before pickup", sellerCanCancel("awaiting_pickup", false) && sellerCanCancel("awaiting_seller", false));
 check("seller can't cancel after pickup", !sellerCanCancel("in_transit", true) && !sellerCanCancel("failed", true));
 check("seller can't cancel mid-booking", !sellerCanCancel("booking", false));
-check("failed before pickup is the seller's fault", defaultFault(false) === "seller");
-check("failed after pickup is the buyer's fault", defaultFault(true) === "buyer");
+check("failed before pickup, after a rider accepted, is the seller's fault", defaultFault(false, true) === "seller");
+check("failed after pickup is the buyer's fault", defaultFault(true, true) === "buyer");
+check("rejected before any rider accepted is nobody's fault", defaultFault(false, false) === null);
+const t0 = new Date("2026-12-25T10:00:00Z"), t1 = new Date("2026-12-25T11:00:00Z");
+check("re-booking costs the seller when the latest failure was theirs", sellerPaysRebook({ fault: "seller", faultAt: t1, failedAt: t1 }));
+check("an older seller fault doesn't make a later no-rider re-booking cost them", !sellerPaysRebook({ fault: "seller", faultAt: t0, failedAt: t1 }));
+check("no fault: re-booking is free", !sellerPaysRebook({ fault: null, faultAt: null, failedAt: t1 }));
+check("rider accepted read from Chowdeck's timeline", riderAcceptedIn([{ action: "ORDER_CREATED" }, { action: "DRIVER_ACCEPTED_ORDER" }]) && !riderAcceptedIn([{ action: "ORDER_CREATED" }, { action: "VENDOR_ACCEPTED_ORDER" }]) && !riderAcceptedIn(undefined));
 
 // References.
 const id = "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b";
@@ -101,6 +111,10 @@ check("sandbox overnight: open at 1am", riderHoursCheck(sandbox, lagos("2026-12-
 const sbxClosed = riderHoursCheck(sandbox, lagos("2026-12-22T06:00:00"));
 check("sandbox overnight: closed at 6am, says from 8am", !sbxClosed.open && sbxClosed.message.includes("again from 8am") && !sbxClosed.message.includes("tomorrow"));
 check("same opening and closing means all day", riderHoursCheck({ opening: "0000", closing: "0000" }, lagos("2026-12-22T03:00:00")).open);
+// Real sandbox webhooks: ORDER_CREATED arrives with status "abandoned" (payment not yet confirmed); it means booked.
+check("ORDER_CREATED with status 'abandoned' counts as requested", mapChowdeckStatus("abandoned", "ORDER_CREATED") === "requested");
+check("duplicate reference recognised", isDuplicateReference("Possible duplicate order. Please send unique reference") && !isDuplicateReference("Possible duplicate order detected"));
+check("duplicate trip recognised", isDuplicateTrip("Possible duplicate order detected") && !isDuplicateTrip("Possible duplicate order. Please send unique reference"));
 check("Chowdeck's closed wording recognised", isClosedForOrders("Sorry, we are not taking orders at this moment") && !isClosedForOrders("Vendor not found"));
 
 console.log(failed ? `\n${failed} failed` : "\nAll delivery checks passed");

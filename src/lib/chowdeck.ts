@@ -185,10 +185,7 @@ export async function getWalletHistory(days: number): Promise<WalletHistoryEntry
   return d.history ?? [];
 }
 
-/**
- * Verify a webhook with the Signing Secret from Chowdeck's console (Setup & Credentials),
- * set as CHOWDECK_WEBHOOK_SECRET. Falls back to the API key when unset.
- */
+/** Verify a webhook. Chowdeck's "Signing Secret" is the API key itself (checked in the sandbox), so no separate secret is needed. */
 export function isValidWebhook(rawBody: string, signature: string | null): boolean {
-  return isValidChowdeckSignature(rawBody, signature, process.env.CHOWDECK_WEBHOOK_SECRET || process.env.CHOWDECK_API_KEY);
+  return isValidChowdeckSignature(rawBody, signature, process.env.CHOWDECK_API_KEY);
 }

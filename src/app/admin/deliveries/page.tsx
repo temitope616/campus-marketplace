@@ -6,7 +6,7 @@ import { TimeAgo } from "@/components/shared/time-ago";
 import { getDeliveriesForAdmin, getDeliveryCounts, getDeliveryMoney, getRecentTopUps, getStrikeLeaders, getUnappliedEvents, type AdminDeliveryTab } from "@/features/delivery/queries";
 import { readSettings } from "@/features/settings/queries";
 import { getVirtualAccount, getWalletBalance, getWalletHistory, isChowdeckConfigured, isChowdeckTestMode } from "@/lib/chowdeck";
-import { ACTIVE_STATUSES, STRIKE_ALERT_AT, STRIKE_WINDOW_DAYS } from "@/lib/delivery-rules";
+import { ACTIVE_STATUSES, STRIKE_ALERT_AT, STRIKE_WINDOW_DAYS, sellerPaysRebook } from "@/lib/delivery-rules";
 import { formatKobo } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -194,7 +194,7 @@ async function List({ tab }: { tab: AdminDeliveryTab }) {
               </p>
             )}
             {redeliveryOverdue && <p className="mt-2 rounded-lg bg-destructive/8 px-3 py-2 text-xs text-destructive">The buyer didn&apos;t pay for a redelivery in time. Decide on Orders &amp; disputes (&quot;Refund item only&quot; keeps the delivery fee).</p>}
-            {d.status === "failed" && !d.pickedUpAt && <p className="mt-2 rounded-lg bg-warning-tint px-3 py-2 text-xs text-warning">Failed before pickup: the seller can book another rider (cost off their payout) or cancel.</p>}
+            {d.status === "failed" && !d.pickedUpAt && <p className="mt-2 rounded-lg bg-warning-tint px-3 py-2 text-xs text-warning">Failed before pickup: the seller can book another rider ({sellerPaysRebook(d) ? "cost off their payout" : "free: no seller fault, CampusCycle pays"}) or cancel.</p>}
 
             <div className="mt-3">
               <DeliveryControls deliveryId={d.id} canRefresh={Boolean(d.reference) && (ACTIVE_STATUSES.includes(d.status) || d.status === "failed")} canCancel={!d.pickedUpAt && (d.status === "requested" || d.status === "awaiting_pickup")} fault={d.fault} />

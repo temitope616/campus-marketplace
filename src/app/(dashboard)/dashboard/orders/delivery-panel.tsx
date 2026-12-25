@@ -23,6 +23,8 @@ export type PanelDelivery = {
   dropoffArea: string | null;
   dropoffDirections: string | null;
   pickedUp: boolean;
+  /** A failed pickup was the seller's fault, so a re-booking comes off their payout. */
+  sellerPaysRebook: boolean;
   /** Seller must request a rider before this. */
   requestBy: string | null;
   releaseAt: string | null;
@@ -61,9 +63,13 @@ function statusText(d: PanelDelivery, role: "buyer" | "seller") {
         ? buyer
           ? "The rider couldn't reach you. Pay for a redelivery to get it, or CampusCycle will step in (the delivery fee isn't refunded)."
           : "The rider couldn't reach the buyer. They've been asked to pay for a redelivery; your payment stays held."
-        : buyer
-          ? "The rider couldn't collect the item from the seller. They can book another rider; your money stays held."
-          : "The rider couldn't collect the item. Book another rider (the cost comes off your payout) or cancel the order.";
+        : !d.sellerPaysRebook
+          ? buyer
+            ? "Chowdeck couldn't find a rider yet. The seller can book again; your money stays held."
+            : "Chowdeck couldn't find a rider. Book again: it's free and doesn't count against you."
+          : buyer
+            ? "The rider couldn't collect the item from the seller. They can book another rider; your money stays held."
+            : "The rider couldn't collect the item. Book another rider (the cost comes off your payout) or cancel the order.";
     case "cancelled":
       return "This delivery was cancelled.";
   }
@@ -120,7 +126,7 @@ export function DeliveryPanel({
             </a>
           </Button>
         )}
-        {role === "seller" && savedPickup && (d.status === "awaiting_seller" || (failed && !d.pickedUp)) && <RequestRider deliveryId={d.id} rebook={failed} saved={savedPickup} />}
+        {role === "seller" && savedPickup && (d.status === "awaiting_seller" || (failed && !d.pickedUp)) && <RequestRider deliveryId={d.id} rebook={failed} paid={failed && d.sellerPaysRebook} saved={savedPickup} />}
         {role === "buyer" && failed && d.pickedUp && <Redeliver deliveryId={d.id} hasPin={Boolean(hasPin)} />}
       </div>
     </div>
@@ -128,7 +134,7 @@ export function DeliveryPanel({
 }
 
 /** Seller: confirm where the rider should collect from (editable for this order), then book. */
-function RequestRider({ deliveryId, rebook, saved }: { deliveryId: string; rebook: boolean; saved: { area: string; directions: string; phone: string; coords: Coords } }) {
+function RequestRider({ deliveryId, rebook, paid, saved }: { deliveryId: string; rebook: boolean; paid: boolean; saved: { area: string; directions: string; phone: string; coords: Coords } }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [area, setArea] = useState(saved.area);
@@ -160,8 +166,10 @@ function RequestRider({ deliveryId, rebook, saved }: { deliveryId: string; reboo
           <DialogHeader>
             <DialogTitle>{rebook ? "Book another rider?" : "Is the item packed and ready?"}</DialogTitle>
             <DialogDescription>
-              {rebook
+              {paid
                 ? "The last rider couldn't collect it. The new rider's cost comes off your payout, so only book when you're there with the item."
+                : rebook
+                ? "Chowdeck couldn't find a rider last time. Booking again is free; CampusCycle pays."
                 : "A Chowdeck rider will come to this address straight away. CampusCycle pays for the rider. Change the pickup address if you're not at your usual place."}
             </DialogDescription>
           </DialogHeader>
@@ -187,7 +195,7 @@ function RequestRider({ deliveryId, rebook, saved }: { deliveryId: string; reboo
             </Button>
             <Button onClick={book} disabled={pending || (area.trim().length < 3 && !coords)}>
               {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
-              {rebook ? "Book and pay from payout" : "Yes, book the rider"}
+              {paid ? "Book and pay from payout" : rebook ? "Book again" : "Yes, book the rider"}
             </Button>
           </DialogFooter>
         </DialogContent>

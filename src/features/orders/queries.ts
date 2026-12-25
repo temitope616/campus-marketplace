@@ -50,6 +50,8 @@ const orderColumns = {
     statusNote: deliveries.statusNote,
     createdAt: deliveries.createdAt,
     sellerPenaltyKobo: deliveries.sellerPenaltyKobo,
+    fault: deliveries.fault,
+    faultAt: deliveries.faultAt,
   },
   productImage: sql<string | null>`(SELECT ${productImages.publicId} FROM ${productImages} WHERE ${productImages.productId} = ${products.id} ORDER BY ${productImages.position} LIMIT 1)`,
 };

@@ -82,9 +82,28 @@ export function mapChowdeckStatus(status?: string | null, category?: string | nu
   return byEvent[(category ?? "").toUpperCase().trim()] ?? null;
 }
 
-/** Default fault when a delivery fails: before pickup the seller wasn't ready; after pickup the buyer couldn't be reached. Admins can change it. */
-export function defaultFault(pickedUp: boolean): "seller" | "buyer" {
-  return pickedUp ? "buyer" : "seller";
+/**
+ * Default fault when a delivery fails. Admins can change it.
+ * - After pickup: the buyer couldn't be reached.
+ * - Before pickup, after a rider accepted: the seller wasn't ready.
+ * - Before any rider accepted: Chowdeck found no rider, so nobody is at fault (no strike, free re-booking).
+ */
+export function defaultFault(pickedUp: boolean, riderAssigned: boolean): "seller" | "buyer" | null {
+  if (pickedUp) return "buyer";
+  return riderAssigned ? "seller" : null;
+}
+
+/**
+ * A re-booking after a failed pickup costs the seller only when the LATEST failure was their fault.
+ * (A delivery can fail twice; an older seller fault must not make a later no-rider re-booking cost them.)
+ */
+export function sellerPaysRebook(d: { fault: string | null; faultAt: Date | null; failedAt: Date | null }): boolean {
+  return d.fault === "seller" && d.faultAt !== null && d.failedAt !== null && d.faultAt.getTime() >= d.failedAt.getTime();
+}
+
+/** Did a rider accept the booking? Chowdeck's timeline gets a DRIVER_ACCEPTED_ORDER step once one does. */
+export function riderAcceptedIn(timeline: unknown): boolean {
+  return Array.isArray(timeline) && timeline.some((step: unknown) => typeof step === "object" && step !== null && "action" in step && /DRIVER_ACCEPTED/i.test(String(step.action)));
 }
 
 /** Strikes inside this window count towards the admin alert. */
@@ -151,6 +170,20 @@ export function riderHoursCheck(hours: Hours | undefined, now = new Date()): { o
     when = `tomorrow from ${clock(valid(next) ? next : opening)}`;
   }
   return { open: false, message: `Chowdeck riders work ${span}. Request a rider again ${when}.` };
+}
+
+/**
+ * Chowdeck has two "duplicate" refusals (checked in the sandbox, Dec 2026):
+ * - "Possible duplicate order. Please send unique reference": this reference was already booked (e.g. a retry
+ *   after a timeout), so the booking exists and can be fetched.
+ * - "Possible duplicate order detected": another ACTIVE delivery has the same pickup, drop-off and phone numbers.
+ *   Different notes, PIN or item type don't help; it clears once that delivery ends.
+ */
+export function isDuplicateReference(message: string): boolean {
+  return /unique reference/i.test(message);
+}
+export function isDuplicateTrip(message: string): boolean {
+  return /duplicate order detected/i.test(message);
 }
 
 /** Our Chowdeck reference for a booking. Chowdeck refuses a reference twice, so each re-booking gets a new one. */

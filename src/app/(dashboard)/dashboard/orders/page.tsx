@@ -11,7 +11,7 @@ import { ListingImage } from "@/components/listings/listing-image";
 import { getUserOrders } from "@/features/orders/queries";
 import { releaseDueOrders } from "@/features/orders/service";
 import { syncActiveDeliveries } from "@/features/delivery/service";
-import { SELLER_REQUEST_DEADLINE_DAYS, sellerCanCancel } from "@/lib/delivery-rules";
+import { SELLER_REQUEST_DEADLINE_DAYS, sellerCanCancel, sellerPaysRebook } from "@/lib/delivery-rules";
 import { hasPin } from "@/lib/pin";
 import { formatDate } from "@/lib/format";
 import { formatKobo } from "@/lib/money";
@@ -92,6 +92,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
                   dropoffArea: relay.dropoffArea,
                   dropoffDirections: isBuyer ? null : relay.dropoffDirections,
                   pickedUp: Boolean(relay.pickedUpAt),
+                  sellerPaysRebook: sellerPaysRebook({ fault: relay.fault, faultAt: relay.faultAt, failedAt: relay.failedAt }),
                   requestBy: relay.createdAt ? when(new Date(new Date(relay.createdAt).getTime() + SELLER_REQUEST_DEADLINE_DAYS * 86_400_000)) : null,
                   releaseAt: o.autoReleaseAt ? when(o.autoReleaseAt) : null,
                   note: relay.statusNote,
