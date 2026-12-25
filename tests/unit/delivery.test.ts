@@ -94,6 +94,13 @@ check("missing hours count as open", riderHoursCheck(undefined).open && riderHou
 check("junk hours count as open", riderHoursCheck({ default: { opening: "8am", closing: "9pm" } }).open);
 const dayOff = riderHoursCheck({ default: hours.default, tuesday: { opening: "0800", closing: "2100", is_open: false } }, lagos("2026-12-22T12:00:00"));
 check("a day marked closed is closed", !dayOff.open && dayOff.message.includes("today"));
+// The sandbox sends a flat, overnight window: { opening: "0800", closing: "0500" }.
+const sandbox = { opening: "0800", closing: "0500" };
+check("sandbox flat hours: open at noon", riderHoursCheck(sandbox, lagos("2026-12-22T12:00:00")).open);
+check("sandbox overnight: open at 1am", riderHoursCheck(sandbox, lagos("2026-12-22T01:00:00")).open);
+const sbxClosed = riderHoursCheck(sandbox, lagos("2026-12-22T06:00:00"));
+check("sandbox overnight: closed at 6am, says from 8am", !sbxClosed.open && sbxClosed.message.includes("again from 8am") && !sbxClosed.message.includes("tomorrow"));
+check("same opening and closing means all day", riderHoursCheck({ opening: "0000", closing: "0000" }, lagos("2026-12-22T03:00:00")).open);
 check("Chowdeck's closed wording recognised", isClosedForOrders("Sorry, we are not taking orders at this moment") && !isClosedForOrders("Vendor not found"));
 
 console.log(failed ? `\n${failed} failed` : "\nAll delivery checks passed");

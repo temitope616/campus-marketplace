@@ -11,7 +11,8 @@ try {
 }
 
 const key = process.env.CHOWDECK_API_KEY;
-const base = (process.env.CHOWDECK_API_BASE || "https://api.chowdeck.com").replace(/\/$/, "");
+// Test keys only work on the sandbox host; live keys on api.chowdeck.com.
+const base = (process.env.CHOWDECK_API_BASE || (key?.startsWith("sk_test_") ? "https://console-api.chowdeck.com" : "https://api.chowdeck.com")).replace(/\/$/, "");
 if (!key) {
   console.error("CHOWDECK_API_KEY is not set. Add it to .env.local first.");
   process.exit(1);

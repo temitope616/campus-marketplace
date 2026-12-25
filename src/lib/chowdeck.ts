@@ -2,13 +2,16 @@
  * Chowdeck Relay API client (server only). Amounts are in kobo.
  * Docs: https://chowdeck-api.readme.io/ (Relay). The secret key never leaves the server.
  *
- * Checked against the live API (Dec 2026): the working host is https://api.chowdeck.com
- * (the docs also mention api.relay.chowdeck.com, which doesn't resolve). sk_test_ keys work there.
+ * Hosts (from Chowdeck's developer console, Dec 2026): test keys (sk_test_) only work with the sandbox
+ * https://console-api.chowdeck.com, which has its own test vendor and a pre-funded test wallet.
+ * Live keys use https://api.chowdeck.com. Never send test data to the live host.
  */
 import "server-only";
 import { chowdeckAddressString, isValidChowdeckSignature } from "./delivery-rules";
 
-const BASE = (process.env.CHOWDECK_API_BASE || "https://api.chowdeck.com").replace(/\/$/, "");
+export const CHOWDECK_LIVE_BASE = "https://api.chowdeck.com";
+export const CHOWDECK_SANDBOX_BASE = "https://console-api.chowdeck.com";
+const BASE = (process.env.CHOWDECK_API_BASE || (isChowdeckTestMode() ? CHOWDECK_SANDBOX_BASE : CHOWDECK_LIVE_BASE)).replace(/\/$/, "");
 
 export function isChowdeckConfigured(): boolean {
   return Boolean(process.env.CHOWDECK_API_KEY);
@@ -68,7 +71,8 @@ function placeFields(prefix: "source" | "destination", p: Place) {
 }
 
 /** Rider hours Chowdeck sends with each quote, e.g. { default: { opening: "0800", closing: "2100" } } (Lagos time). */
-export type DeliveryHours = Record<string, { opening?: string; closing?: string; is_open?: boolean } | undefined>;
+/** Shape differs between live ({ default: {...} }) and sandbox (flat { opening, closing }); riderHoursCheck reads both. */
+export type DeliveryHours = Record<string, unknown>;
 
 export type DeliveryFee = { id: number | string; total_amount: number; delivery_amount?: number; service_amount?: number; safety_fee?: number; available_delivery_hours?: DeliveryHours };
 
@@ -88,7 +92,9 @@ export type Contact = { name: string; phone: string };
 export type CreatedDelivery = {
   id?: number | string;
   reference?: string;
+  /** Rider price only. The wallet is charged total_price (rider price + safety fee). */
   delivery_price?: number;
+  total_price?: number;
   status?: string;
   tracking_url?: string;
   delivery_pin?: number;
@@ -129,6 +135,7 @@ export type RelayDelivery = {
   reference?: string;
   status?: string;
   delivery_price?: number;
+  total_price?: number;
   tracking_url?: string;
   timeline?: { action?: string; description?: string; created_at?: string }[];
 };
@@ -137,8 +144,11 @@ export async function getDelivery(reference: string): Promise<RelayDelivery> {
   return call(`/relay/delivery/${encodeURIComponent(reference)}`);
 }
 
-export async function cancelDelivery(reference: string, reason: string): Promise<{ status?: string; refund_amount?: number }> {
-  const data = await call<{ status?: string; refund_amount?: number } | null>(`/relay/delivery/${encodeURIComponent(reference)}/cancel`, {
+/** The sandbox answers with the whole order: status "rejected", refund_amount null, and total_price refunded in full. */
+export type CancelledDelivery = { status?: string; refund_amount?: number | null; total_price?: number };
+
+export async function cancelDelivery(reference: string, reason: string): Promise<CancelledDelivery> {
+  const data = await call<CancelledDelivery | null>(`/relay/delivery/${encodeURIComponent(reference)}/cancel`, {
     method: "POST",
     body: JSON.stringify({ reason }),
   });
@@ -176,8 +186,8 @@ export async function getWalletHistory(days: number): Promise<WalletHistoryEntry
 }
 
 /**
- * Verify a webhook. Chowdeck doesn't document where the webhook secret comes from, so
- * CHOWDECK_WEBHOOK_SECRET is used when set, otherwise the API key (Paystack-style).
+ * Verify a webhook with the Signing Secret from Chowdeck's console (Setup & Credentials),
+ * set as CHOWDECK_WEBHOOK_SECRET. Falls back to the API key when unset.
  */
 export function isValidWebhook(rawBody: string, signature: string | null): boolean {
   return isValidChowdeckSignature(rawBody, signature, process.env.CHOWDECK_WEBHOOK_SECRET || process.env.CHOWDECK_API_KEY);

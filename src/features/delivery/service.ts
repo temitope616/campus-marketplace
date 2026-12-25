@@ -225,7 +225,7 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
       // A retry after a timeout: Chowdeck already has this reference, so fetch what it made.
       if (error instanceof ChowdeckError && /duplicate/i.test(error.message)) {
         const existing = await getDelivery(reference);
-        created = { id: existing.id, status: existing.status, tracking_url: existing.tracking_url, delivery_price: existing.delivery_price };
+        created = { id: existing.id, status: existing.status, tracking_url: existing.tracking_url, delivery_price: existing.delivery_price, total_price: existing.total_price };
       } else throw error;
     }
   } catch (error) {
@@ -235,7 +235,8 @@ export async function bookRider(deliveryId: string, sellerId: string, pickup: Pi
     return { ok: false, error: error instanceof ChowdeckError ? `Chowdeck couldn't book a rider: ${error.message}` : "Booking failed. Try again." };
   }
 
-  const charged = created?.delivery_price && created.delivery_price > 0 ? created.delivery_price : costKobo;
+  // What the wallet paid: total_price (rider + safety fee). delivery_price leaves out the safety fee.
+  const charged = created?.total_price && created.total_price > 0 ? created.total_price : costKobo;
   const status: DeliveryStatus = mapChowdeckStatus(created?.status) ?? "requested";
   await db.transaction(async (tx) => {
     let penalty = 0;
@@ -466,13 +467,16 @@ export async function cancelRiderAtChowdeck(d: DeliveryRow, reason: string): Pro
   if (!d.reference || !["requested", "awaiting_pickup", "booking"].includes(d.status)) return { ok: true };
   try {
     const res = await cancelDelivery(d.reference, reason);
-    const refund = typeof res.refund_amount === "number" && res.refund_amount > 0 ? res.refund_amount : 0;
+    // Chowdeck sends refund_amount null and refunds the full total_price (checked in the sandbox wallet history).
+    const refund = typeof res.refund_amount === "number" && res.refund_amount > 0 ? res.refund_amount : typeof res.total_price === "number" && res.total_price > 0 ? res.total_price : 0;
     await db.update(deliveries).set({ refundedKobo: sql`${deliveries.refundedKobo} + ${refund}`, chowdeckStatus: res.status ?? "cancelled" }).where(eq(deliveries.id, d.id));
     return { ok: true };
   } catch (error) {
     console.error("Chowdeck cancel failed", d.reference, error);
     // Maybe the rider already picked it up: refresh so the screen shows the truth.
     await syncDelivery(d.id).catch(() => undefined);
+    // Right after booking, Chowdeck is still auto-confirming it for a few seconds and refuses to cancel.
+    if (error instanceof ChowdeckError && /already accepting/i.test(error.message)) return { ok: false, error: "Chowdeck is still confirming the booking. Try cancelling again in a minute." };
     return { ok: false, error: error instanceof ChowdeckError ? `Chowdeck couldn't cancel the rider: ${error.message}` : "Couldn't cancel the rider. Try again." };
   }
 }

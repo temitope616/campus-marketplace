@@ -98,7 +98,22 @@ export const SELLER_REQUEST_DEADLINE_DAYS = 3;
 /** A failed delivery stays open this long for the buyer to pay for a redelivery before admins are told. */
 export const REDELIVERY_WINDOW_HOURS = 48;
 
-type Hours = Record<string, { opening?: string; closing?: string; is_open?: boolean } | undefined>;
+/**
+ * Chowdeck's available_delivery_hours. Live sends { default: { opening, closing }, monday?: {...} };
+ * the sandbox sends a flat { opening, closing }. Read with windowFor().
+ */
+type Hours = Record<string, unknown>;
+type HoursWindow = { opening?: unknown; closing?: unknown; is_open?: unknown };
+const isWindow = (v: unknown): v is HoursWindow => typeof v === "object" && v !== null;
+
+/** The hours that apply on `day`: that day's entry, else "default", else the flat sandbox shape. */
+function windowFor(hours: Hours | undefined, day: string): { window: HoursWindow; ownDay: boolean } | undefined {
+  if (!hours) return undefined;
+  if (isWindow(hours[day])) return { window: hours[day], ownDay: true };
+  if (isWindow(hours.default)) return { window: hours.default, ownDay: false };
+  if ("opening" in hours || "closing" in hours) return { window: hours, ownDay: false };
+  return undefined;
+}
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 /** "0800" → "8am", "2130" → "9:30pm". */
@@ -117,15 +132,25 @@ function clock(hhmm: string): string {
 export function riderHoursCheck(hours: Hours | undefined, now = new Date()): { open: true } | { open: false; message: string } {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map((p) => [p.type, p.value]));
   const day = String(parts.weekday).toLowerCase();
-  const today = hours?.[day] ?? hours?.default;
+  const today = windowFor(hours, day);
   const valid = (t: unknown): t is string => typeof t === "string" && /^\d{4}$/.test(t);
-  if (!today || !valid(today.opening) || !valid(today.closing)) return { open: true };
-  const window = `${clock(today.opening)} to ${clock(today.closing)}`;
-  if (hours?.[day] && today.is_open === false) return { open: false, message: `Chowdeck riders aren't working today. Try again tomorrow (riders work ${window}).` };
+  if (!today) return { open: true };
+  const { opening, closing } = today.window;
+  if (!valid(opening) || !valid(closing)) return { open: true };
+  const span = `${clock(opening)} to ${clock(closing)}`;
+  if (today.ownDay && today.window.is_open === false) return { open: false, message: `Chowdeck riders aren't working today. Try again tomorrow (riders work ${span}).` };
+  if (opening === closing) return { open: true }; // all day
   const nowHm = `${parts.hour}${parts.minute}`;
-  if (nowHm >= today.opening && nowHm < today.closing) return { open: true };
-  const when = nowHm < today.opening ? `from ${clock(today.opening)}` : `tomorrow from ${clock((hours?.[DAYS[(DAYS.indexOf(day) + 1) % 7]] ?? today).opening ?? today.opening)}`;
-  return { open: false, message: `Chowdeck riders work ${window}. Request a rider again ${when}.` };
+  // An overnight window (the sandbox sends 0800 to 0500) wraps past midnight.
+  const overnight = closing < opening;
+  const isOpen = overnight ? nowHm >= opening || nowHm < closing : nowHm >= opening && nowHm < closing;
+  if (isOpen) return { open: true };
+  let when = `from ${clock(opening)}`;
+  if (!overnight && nowHm >= closing) {
+    const next = windowFor(hours, DAYS[(DAYS.indexOf(day) + 1) % 7])?.window.opening;
+    when = `tomorrow from ${clock(valid(next) ? next : opening)}`;
+  }
+  return { open: false, message: `Chowdeck riders work ${span}. Request a rider again ${when}.` };
 }
 
 /** Our Chowdeck reference for a booking. Chowdeck refuses a reference twice, so each re-booking gets a new one. */
